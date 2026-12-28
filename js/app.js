@@ -5,6 +5,8 @@ const ICON = {
   words: svg('<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h4"/>'), progress: svg('<path d="M4 19h16M6 15l4-5 4 3 5-7"/>'),
   settings: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   sound: svg('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 010 6"/>'), mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'),
+  clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>'), quiet: svg('<path d="M4 11l8-7 8 7v9H4z"/><path d="M9.5 14.5h5"/>'),
+  nophone: svg('<path d="M5 15v-3a7 7 0 0114 0v3"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/><path d="M4 4l16 16"/>'),
   pen: svg('<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>'), flame: svg('<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1-3 0-6 2-9.5z"/>'), guide: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17v.01"/>'),
   check: svg('<path d="M5 13l4 4L19 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
@@ -61,7 +63,7 @@ const SCREEN = {
     const card = cur
       ? `<h1>Test চলছে</h1><p>${Math.round(cur.idx / total * 100)}% শেষ হয়েছে। যেখানে থেমেছিলেন সেখান থেকে শুরু হবে।</p><button class="btn light" id="resume">Continue test</button> <button class="link inv" id="drop">বাদ দিন</button>`
       : today ? `<h1>আজকের test শেষ</h1><p class="bignum">${today.overall ?? '—'}<small> / 160</small></p><a class="btn light" href="#result/${today.id}">Result দেখুন</a> <button class="link inv" id="start">আরেকটা test দিন</button>`
-        : `<h1>আজকের full test</h1><p>১৩ ধরনের প্রশ্ন, প্রায় ১ ঘণ্টা। শান্ত জায়গায় বসুন, headphone ছাড়া দিন।</p><button class="btn light" id="start">Start test</button>`;
+        : `<h1>আজকের full test</h1><ul class="facts"><li>${ICON.clock}<span>সময় লাগবে প্রায় ১ ঘণ্টা</span></li><li>${ICON.quiet}<span>শান্ত জায়গায় একা বসুন</span></li><li>${ICON.nophone}<span>Headphone পরবেন না, আসল পরীক্ষাতেও নিষেধ</span></li></ul><button class="btn light" id="start">Start test</button>`;
     const weak = last && Object.entries(last.sec).sort((a, b) => a[1] - b[1]).slice(0, 2);
     const hour = new Date().getHours(), hello = hour < 5 ? 'শুভ রাত্রি' : hour < 12 ? 'শুভ সকাল' : hour < 17 ? 'শুভ দুপুর' : hour < 20 ? 'শুভ সন্ধ্যা' : 'শুভ রাত্রি';
     const words = dictAll()[dayKey()], plan = planInfo();

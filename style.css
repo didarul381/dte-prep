@@ -135,6 +135,10 @@ ins { color: var(--good); text-decoration: none; font-weight: 600; }
 .copy h1 { font-size: 2rem; }
 .copy p { max-width: 25rem; opacity: .92; }
 .copy .bignum { opacity: 1; }
+.copy:has(.facts) { min-height: 300px; }
+.facts { list-style: none; margin: 6px 0 20px; padding: 0; display: grid; gap: 9px; }
+.facts li { display: flex; align-items: flex-start; gap: 10px; line-height: 1.45; }
+.facts svg { color: var(--sun); margin-top: 1px; }
 .copy .btn { margin-top: auto; padding-inline: 26px; box-shadow: 0 8px 20px rgb(10 14 60 / .3); }
 .copy .link { padding-left: 2px; }
 .art { position: absolute; right: 6px; bottom: 30px; width: min(47%, 230px); }
@@ -199,7 +203,7 @@ form.card { padding-bottom: 16px; }
 .load rect { fill: #fff; transform-box: fill-box; transform-origin: bottom; animation: bounce .7s ease-in-out infinite alternate; }
 .load rect:nth-child(2) { animation-delay: .15s; } .load rect:nth-child(3) { fill: var(--sun); animation-delay: .3s; }
 @keyframes bounce { from { transform: scaleY(.45); } }
-@media (min-width: 712px) { .band { margin: 0 0 18px; border-radius: 28px; padding: 26px 28px; } .hero.home { margin: 0; border-radius: 28px; padding: 22px 28px 60px; } .tiles.over { margin-inline: 20px; } .art { right: 26px; } }
+@media (min-width: 712px) { .copy:has(.facts) { min-height: 226px; } .facts { max-width: 350px; } .band { margin: 0 0 18px; border-radius: 28px; padding: 26px 28px; } .hero.home { margin: 0; border-radius: 28px; padding: 22px 28px 60px; } .tiles.over { margin-inline: 20px; } .art { right: 26px; } }
 
 /* Motion */
 #nav a svg { padding: 4px 15px; box-sizing: content-box; border-radius: 16px; transition: background-color .25s; }
