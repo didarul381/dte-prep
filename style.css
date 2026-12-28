@@ -175,6 +175,9 @@ textarea { width: 100%; padding: 12px; resize: vertical; }
 .scen summary { color: var(--acc); padding: 6px 0; }
 .chat { display: grid; gap: 8px; margin-bottom: 16px; }
 .msg { max-width: 86%; padding: 9px 13px; border-radius: 14px; background: var(--card); font-size: .95rem; }
+.msg.them { justify-self: start; }
+.asks { display: grid; gap: 8px; margin-bottom: 16px; }
+.opt:disabled { cursor: default; }
 .msg.me { justify-self: end; background: var(--soft); }
 .msg svg { width: 16px; height: 16px; vertical-align: -3px; }
 .photo { display: block; width: 100%; max-width: 440px; aspect-ratio: 4/3; object-fit: cover; border-radius: var(--r); margin: 0 auto 14px; }
