@@ -1,0 +1,242 @@
+// Screens outside the test: home, practice, words, progress, settings, result.
+const svg = p => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const ICON = {
+  home: svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'), practice: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+  words: svg('<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h4"/>'), progress: svg('<path d="M4 19h16M6 15l4-5 4 3 5-7"/>'),
+  settings: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  sound: svg('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 010 6"/>'), mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'),
+  check: svg('<path d="M5 13l4 4L19 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+};
+const TABS = [['home', 'Home'], ['practice', 'Practice'], ['words', 'Words'], ['progress', 'Progress'], ['settings', 'Settings']];
+const SKILL_NAMES = ['reading', 'listening', 'writing', 'speaking'];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+const niceDay = d => new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const page = html => { $('#app').innerHTML = `<div class="page">${html}</div>`; window.scrollTo(0, 0); };
+
+function render() {
+  const [name, arg] = location.hash.slice(1).split('/');
+  if (name === 'test') { if (!run) location.replace('#home'); return; }
+  leaveTest();
+  $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + (name || 'home')));
+  (SCREEN[name] || SCREEN.home)(arg);
+}
+
+const SCREEN = {
+  async home() {
+    const s = settings(), hist = LS.get('hist', []), today = hist.filter(h => h.mode === 'full' && h.day === dayKey()).at(-1);
+    const last = hist.filter(h => h.mode === 'full').at(-1);
+    const cur = LS.get('current', null) && await DB.get('att:' + LS.get('current', null));
+    if (!['', '#home'].includes(location.hash)) return;
+    const days = s.exam ? Math.ceil((new Date(s.exam + 'T00:00') - new Date(dayKey() + 'T00:00')) / 864e5) : null;
+    const due = dueVocab().length;
+    const total = cur ? buildSteps(cur.testId === 'sample' ? SAMPLE : await DB.get('test:' + cur.testId) || SAMPLE, null).length : 0;
+    const card = cur
+      ? `<h1>Test চলছে</h1><p>${Math.round(cur.idx / total * 100)}% শেষ হয়েছে। যেখানে থেমেছিলেন সেখান থেকে শুরু হবে।</p><button class="btn light" id="resume">Continue test</button> <button class="link inv" id="drop">বাদ দিন</button>`
+      : today ? `<h1>আজকের test শেষ</h1><p class="bignum">${today.overall ?? '—'}<small> / 160</small></p><a class="btn light" href="#result/${today.id}">Result দেখুন</a> <button class="link inv" id="start">আরেকটা test দিন</button>`
+        : `<h1>আজকের full test</h1><p>১৩ ধরনের প্রশ্ন, প্রায় ১ ঘণ্টা। শান্ত জায়গায় বসুন, headphone ছাড়া দিন।</p><button class="btn light" id="start">Start test</button>`;
+    const weak = last && Object.entries(last.sec).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    page(`${!s.key ? '<a class="warn block" href="#settings"><b>API key দেওয়া নেই।</b> এখন শুধু built-in test চলবে, আর writing ও speaking-এর নম্বর হবে না। Settings-এ key দিন।</a>' : ''}
+      <section class="hero">${card}</section>
+      <div class="tiles"><div><b>${streak()}</b><span>day streak</span></div><div><b>${s.target}</b><span>target score</span></div><div><b>${days == null ? '—' : Math.max(0, days)}</b><span>${days == null ? '<a href="#settings">exam date দিন</a>' : 'days to exam'}</span></div></div>
+      ${last ? `<h2>Last full test, ${niceDay(last.day)}</h2>${skillBars(last.sub)}` : ''}
+      ${weak?.length ? `<h2>এগুলো আগে ঠিক করুন</h2><div class="list">${weak.map(([k, v]) => { const sec = k === 'sum' ? 'il' : k; return `<button class="row" data-prac="${sec}"><span>${SECS[sec].n}${k === 'sum' ? ' (summary)' : ''}</span><b>${v}</b></button>`; }).join('')}</div>` : ''}
+      ${due ? `<a class="row solo" href="#words"><span>আজ revision বাকি</span><b>${due} words</b></a>` : ''}`);
+    if ($('#start')) $('#start').onclick = () => launch(null);
+    if ($('#resume')) $('#resume').onclick = resumeAttempt;
+    if ($('#drop')) $('#drop').onclick = () => { if (confirm('এই test-টা বাদ দেবেন? এর উত্তরগুলো মুছে যাবে।')) { DB.del('att:' + cur.id); LS.set('current', null); render(); } };
+    wirePractice();
+  },
+
+  practice() {
+    const last = LS.get('hist', []);
+    const best = k => { const h = last.filter(x => x.sec?.[k] != null).at(-1); return h ? h.sec[k] : '–'; };
+    page(`<h1>Practice</h1><p class="muted">যেকোনো একটা section আলাদা করে practice করুন। ডানে আপনার শেষ score।</p>
+      ${SKILL_NAMES.map(sk => `<h2>${cap(sk)}</h2><div class="list">${Object.entries(SECS).filter(([, v]) => v.skill === sk).map(([k, v]) => `<button class="row" data-prac="${k}"><span>${v.n}<small>${v.time}</small></span><b>${best(k)}</b></button>`).join('')}</div>`).join('')}
+      <h2>Built-in test</h2><p class="muted">API key ছাড়াই চলে। প্রশ্ন সবসময় একই থাকে।</p><button class="btn ghost" id="sample">Start built-in test</button>`);
+    wirePractice();
+    $('#sample').onclick = () => { if (!LS.get('current', null) || confirm('একটা test চলছে। সেটা বাদ দিয়ে নতুন শুরু করবেন?')) startAttempt(SAMPLE, null); };
+  },
+
+  words() {
+    const all = LS.get('vocab', []), due = dueVocab();
+    if (!all.length) return page('<h1>Words</h1><p class="muted">এখনো কোনো শব্দ নেই। Test দিলে ভুল থেকে দরকারি শব্দ নিজে থেকেই এখানে জমা হবে।</p>');
+    const c = due[0];
+    page(`<h1>Words</h1><p class="muted">আজ বাকি ${due.length} · মোট ${all.length}</p>
+      ${c ? `<section class="card flash"><p class="bigword">${esc(c.w)}</p><button class="icon" id="hear" aria-label="Hear the word">${ICON.sound}</button><div id="back" hidden><p class="bn">${esc(c.bn)}</p><p>${esc(c.ex)}</p></div><div id="acts"><button class="btn" id="show">Show meaning</button></div></section>` : '<div class="okbox">আজকের revision শেষ।</div>'}
+      <h2>All words</h2><div class="list">${[...all].reverse().map(w => `<details class="row"><summary><span>${esc(w.w)}</span><small>${esc(w.bn)}</small></summary><p>${esc(w.ex)}</p></details>`).join('')}</div>`);
+    if (!c) return;
+    $('#hear').onclick = () => browserSay(c.w).catch(() => { });
+    $('#show').onclick = () => {
+      $('#back').hidden = false;
+      $('#acts').innerHTML = '<button class="btn ghost" id="n">ভুলে গেছি</button> <button class="btn" id="y">জানি</button>';
+      $('#n').onclick = () => { gradeVocab(c.w, false); render(); };
+      $('#y').onclick = () => { gradeVocab(c.w, true); render(); };
+    };
+  },
+
+  progress() {
+    const hist = LS.get('hist', []), full = hist.filter(h => h.mode === 'full' && h.overall != null);
+    page(`<h1>Progress</h1>${full.length ? chart(full) : '<p class="muted">Writing ও speaking সহ একটা full test শেষ হলে এখানে graph দেখা যাবে।</p>'}
+      <h2>All attempts</h2>${hist.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>R</th><th>L</th><th>W</th><th>S</th><th>Score</th></tr></thead><tbody>${[...hist].reverse().map(h => `<tr data-id="${h.id}" tabindex="0"><td>${niceDay(h.day)}</td><td>${h.mode === 'full' ? 'Full test' : SECS[h.only].n}</td>${SKILL_NAMES.map(k => `<td>${h.sub[k] ?? '–'}</td>`).join('')}<td><b>${h.mode === 'full' ? h.overall ?? '–' : h.sec[h.only] ?? '–'}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">এখনো কোনো test দেননি।</p>'}`);
+    $$('tr[data-id]').forEach(r => { r.onclick = () => { location.hash = '#result/' + r.dataset.id; }; r.onkeydown = e => { if (e.key === 'Enter') r.click(); }; });
+    wireChart(full);
+  },
+
+  settings() {
+    const s = settings();
+    const field = (k, label, type = 'text', hint = '') => `<label class="field"><span>${label}</span><input name="${k}" type="${type}" value="${esc(s[k])}" autocomplete="off" spellcheck="false">${hint ? `<small>${hint}</small>` : ''}</label>`;
+    page(`<h1>Settings</h1><form id="sf">
+      ${field('key', 'OpenAI API key', 'password', 'শুধু এই browser-এ জমা থাকে, আর শুধু OpenAI-তে পাঠানো হয়। অন্যের phone বা PC-তে দেবেন না।')}
+      ${field('target', 'Target score (10–160)', 'number')}
+      ${field('exam', 'Exam date', 'date')}
+      <label class="field"><span>Listening voice</span><select name="voice"><option value="openai" ${s.voice === 'openai' ? 'selected' : ''}>OpenAI voice (natural, খরচ হয়)</option><option value="browser" ${s.voice === 'browser' ? 'selected' : ''}>Browser voice (free)</option></select></label>
+      <details><summary>Advanced</summary>${field('model', 'Chat model')}
+      <label class="field"><span>Reasoning effort</span><select name="effort">${['none', 'low', 'medium', 'high'].map(e => `<option ${s.effort === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
+      ${field('ttsModel', 'Voice model')}${field('sttModel', 'Transcription model')}</details>
+      <button class="btn">Save</button> <button type="button" class="btn ghost" id="tk">Test key</button><p id="sm" role="status"></p></form>
+      <h2>Backup</h2><p class="muted">সব data এই browser-এই থাকে। Browser data মুছলে সব চলে যাবে, তাই মাঝে মাঝে backup নিন। Phone থেকে PC-তে নিতেও এটা ব্যবহার করুন। Backup-এ API key ও recording থাকে না।</p>
+      <button class="btn ghost" id="ex">Download backup</button> <label class="btn ghost">Restore backup<input type="file" id="im" accept=".json" hidden></label>`);
+    const save = () => {
+      const f = Object.fromEntries(new FormData($('#sf')));
+      f.key = f.key.trim(); f.target = clamp(+f.target || 120, 10, 160);
+      for (const k of ['model', 'ttsModel', 'sttModel']) f[k] = f[k].trim() || DEFAULTS[k];
+      saveSettings(f);
+    };
+    $('#sf').onsubmit = e => { e.preventDefault(); save(); $('#sm').textContent = 'Saved.'; };
+    $('#tk').onclick = async () => {
+      save(); $('#sm').textContent = 'Checking…';
+      try { await chatJSON('Output JSON.', 'Return {"ok":true}'); $('#sm').textContent = 'Key কাজ করছে।'; } catch (e) { $('#sm').textContent = e.message; }
+    };
+    $('#ex').onclick = async () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([await exportData()], { type: 'application/json' }));
+      a.download = `det-prep-${dayKey()}.json`; a.click();
+    };
+    $('#im').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f || !confirm('Restore করলে এখনকার history আর words বদলে যাবে। চালিয়ে যাবেন?')) return;
+      try { await importData(await f.text()); alert('Restore হয়েছে।'); render(); } catch (err) { alert('Restore হয়নি: ' + err.message); }
+    };
+  },
+
+  async result(id) {
+    const att = await DB.get('att:' + id);
+    if (location.hash !== '#result/' + id) return;
+    if (!att?.res) return page('<h1>Result পাওয়া যায়নি</h1><a class="btn" href="#home">Home</a>');
+    showResult(att);
+  },
+};
+
+function wirePractice() { $$('[data-prac]').forEach(b => b.onclick = () => launch(b.dataset.prac)); }
+
+async function launch(only) {
+  if (only === 'sum') only = 'il';
+  if (!only && !hasKey()) return startAttempt(SAMPLE, null);
+  if (only && !hasKey()) return startAttempt({ ...SAMPLE, photos: pickPhotos(4) }, only);
+  unlockAudio();
+  page('<div class="wait"><div class="spin"></div><h1>নতুন প্রশ্ন তৈরি হচ্ছে</h1><p id="wp" class="muted">১ মিনিটের মতো লাগতে পারে।</p></div>');
+  const waiting = $('.wait');
+  try {
+    const t = await generateTest(only, (d, n) => { const w = $('#wp'); if (w && n) w.textContent = `${d} / ${n} অংশ তৈরি`; });
+    if (waiting.isConnected) startAttempt(t, only);
+  } catch (e) {
+    if (!waiting.isConnected) return;
+    page(`<h1>প্রশ্ন তৈরি হয়নি</h1><div class="warn">${esc(e.message)}</div><button class="btn" id="re">Try again</button> <button class="btn ghost" id="bi">Built-in প্রশ্ন দিয়ে শুরু করুন</button>`);
+    $('#re').onclick = () => launch(only);
+    $('#bi').onclick = () => startAttempt(only ? { ...SAMPLE, photos: pickPhotos(4) } : SAMPLE, only);
+  }
+}
+
+async function markAndShow(att) {
+  if (hasKey()) {
+    history.replaceState(null, '', '#marking');
+    page('<div class="wait"><div class="spin"></div><h1>খাতা দেখা হচ্ছে</h1><p id="mp" class="muted">Speaking ও writing-এ নম্বর দেওয়া হচ্ছে।</p></div>');
+    const w = $('.wait');
+    await gradeAttempt(att, (d, n) => { const p = $('#mp'); if (p && n) p.textContent = `${d} / ${n}`; });
+    if (!w.isConnected) return;
+  }
+  history.replaceState(null, '', '#result/' + att.id);
+  showResult(att);
+}
+
+// ---------- Result ----------
+const skillBars = sub => `<div class="bars">${SKILL_NAMES.map(k => `<div class="bar"><span>${cap(k)}</span><i><u style="width:${sub[k] == null ? 0 : (sub[k] - 10) / 1.5}%"></u></i><b>${sub[k] ?? '—'}</b></div>`).join('')}</div>`;
+
+function showResult(att) {
+  const r = att.res, full = !att.only, target = settings().target;
+  const pending = att.todo.filter(id => !r.open[id]).length;
+  const main = full ? r.overall : r.sec[att.only] ?? null;
+  const groups = {};
+  for (const [id, a] of Object.entries(att.ans)) (groups[a.t === 'sum' ? 'il' : a.t] ||= []).push([id, a]);
+  page(`<p class="muted">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p>
+    <section class="hero"><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}</section>
+    ${pending ? `<div class="warn">${pending}টা writing/speaking উত্তরে এখনো নম্বর হয়নি।${att.error ? '<br>' + esc(att.error) : ''}<br>${hasKey() ? '<button class="btn" id="mark">Mark now</button>' : '<a href="#settings">API key দিন</a>, তারপর এই result আবার খুলুন।'}</div>` : att.error ? `<div class="warn">কিছু ব্যাখ্যা তৈরি হয়নি: ${esc(att.error)} <button class="link" id="mark">আবার চেষ্টা করুন</button></div>` : ''}
+    ${full ? skillBars(r.sub) : ''}
+    <h2>উত্তর দেখুন</h2><p class="muted small">এটা practice-এর আনুমানিক score, Duolingo-র official score নয়।</p>
+    ${Object.keys(SECS).filter(k => groups[k]).map(k => `<details class="sec" ${full ? '' : 'open'}><summary><span>${SECS[k].n}</span><b>${r.sec[k] ?? '—'}</b></summary>${k === 'rs' ? reviewWords(groups[k]) : groups[k].map(([id, a]) => reviewItem(id, a, att)).join('')}</details>`).join('')}
+    <a class="btn" href="#home">Home</a>`);
+  if ($('#mark')) $('#mark').onclick = () => markAndShow(att);
+  $$('[data-clip]').forEach(b => b.onclick = async () => {
+    const blob = await DB.get(b.dataset.clip);
+    if (!blob) { b.replaceWith('Recording আর নেই'); return; }
+    const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); b.replaceWith(a); a.play().catch(() => { });
+  });
+  $$('[data-say]').forEach(b => b.onclick = () => { const a = att.ans[b.dataset.say]; say(att.testId, a.say, a.voice).catch(() => { }); });
+}
+const reviewWords = list => `<div class="chips">${list.map(([, a]) => `<span class="${a.s ? 'good' : 'bad'}">${a.s ? ICON.check : ICON.x}${esc(a.w)} <small>${a.real ? 'real' : 'fake'}</small></span>`).join('')}</div>`;
+
+function reviewItem(id, a, att) {
+  const sayBtn = a.say ? `<button class="link" data-say="${id}">${ICON.sound} শুনুন</button>` : '';
+  if (a.lc) return `<div class="rev">${sayBtn}${a.lc.map(x => `<p><b>${esc(x.q)}</b><br>${esc(x.v) || '<em>No answer</em>'} ${x.s01 >= 1 ? '<span class="tag good">Correct</span>' : `<span class="tag ${x.s01 > 0 ? 'mid' : 'bad'}">${x.s01 > 0 ? 'Partly correct' : 'Wrong'}</span><br><span class="muted">Answer: ${esc(bracket(x.s).word)}</span>`}</p>`).join('')}</div>`;
+  if (a.ex) {
+    const ok = a.s >= 0.99, x = att.res.expl[id];
+    return `<div class="rev"><p class="muted small">${esc(a.ex.q)}</p>${ok ? `<p><span class="tag good">Correct</span> ${esc(a.ex.correct)}</p>` : `<p><span class="tag ${a.s > 0.4 ? 'mid' : 'bad'}">${a.s > 0.05 ? Math.round(a.s * 100) + '%' : 'Wrong'}</span> ${esc(a.ex.yours) || '<em>No answer</em>'}</p><p><b>Answer:</b> ${esc(a.ex.correct)}</p>${x ? `<p class="bn">${esc(x)}</p>` : ''}`}${sayBtn}</div>`;
+  }
+  const o = att.res.open[id];
+  const mine = a.clips
+    ? a.q.map((q, i) => `<p class="muted small">${esc(q)}</p>${a.clips[i] ? `<button class="link" data-clip="${esc(a.clips[i].k)}">${ICON.sound} নিজের recording শুনুন</button>` : ''}<p>${esc(a.text?.[i]) || '<em>No answer</em>'}</p>`).join('')
+    : [].concat(a.v).map(v => `<p class="mine">${esc(v) || '<em>No answer</em>'}</p>`).join('');
+  return `<div class="rev">${a.photo ? `<img class="photo sm" src="img/${a.photo}.jpg" alt="">` : a.t === 'sum' ? '<p class="muted small">Summary</p>' : a.clips ? '' : `<p class="muted small">${esc(a.task)}</p>`}${mine}
+    ${o ? `<div class="fb"><p><b>${o.score}</b> / 160${a.wpm ? ` · ${a.wpm} words per minute` : ''}</p><div class="crit">${Object.entries(o.criteria).filter(([, v]) => Number.isFinite(+v)).map(([k, v]) => `<span>${esc(cap(k))} <b>${Math.round(v)}</b></span>`).join('')}</div><p class="bn">${esc(o.feedback)}</p>
+    ${o.mistakes.length ? `<ul class="mist">${o.mistakes.map(m => `<li><del>${esc(m.wrong)}</del> → <ins>${esc(m.right)}</ins><br><span class="bn">${esc(m.why_bn)}</span></li>`).join('')}</ul>` : ''}
+    ${o.better ? `<details><summary>Improved answer</summary><p>${esc(o.better)}</p></details>` : ''}</div>` : '<p class="muted">এখনো নম্বর হয়নি।</p>'}</div>`;
+}
+
+// ---------- Progress chart: one line, overall score per full test ----------
+const CH = { w: 640, h: 260, l: 38, r: 16, t: 16, b: 30 };
+const chX = (i, n) => n === 1 ? (CH.l + CH.w - CH.r) / 2 : CH.l + i * (CH.w - CH.l - CH.r) / (n - 1);
+const chY = v => CH.t + (160 - v) / 150 * (CH.h - CH.t - CH.b);
+function chart(full) {
+  CH.w = clamp(window.innerWidth - 60, 280, 620);   // drawn at real size so labels stay readable
+  const d = full.slice(-30), n = d.length, tg = settings().target;
+  const pts = d.map((h, i) => `${chX(i, n)},${chY(h.overall)}`).join(' ');
+  const last = d[n - 1];
+  return `<figure class="chart"><figcaption>Overall score, last ${n} full test${n > 1 ? 's' : ''}</figcaption><div class="cwrap"><svg viewBox="0 0 ${CH.w} ${CH.h}" id="ch" role="img" aria-label="Overall score by test. Latest ${last.overall}, target ${tg}.">
+    ${[40, 80, 120, 160].map(v => `<line class="grid" x1="${CH.l}" x2="${CH.w - CH.r}" y1="${chY(v)}" y2="${chY(v)}"/><text x="${CH.l - 8}" y="${chY(v) + 4}" text-anchor="end">${v}</text>`).join('')}
+    <line class="tgt" x1="${CH.l}" x2="${CH.w - CH.r}" y1="${chY(tg)}" y2="${chY(tg)}"/><text x="${CH.l + 4}" y="${chY(tg) - 6}">Target ${tg}</text>
+    <text x="${chX(0, n)}" y="${CH.h - 8}" text-anchor="${n === 1 ? 'middle' : 'start'}">${niceDay(d[0].day)}</text>${n > 1 ? `<text x="${chX(n - 1, n)}" y="${CH.h - 8}" text-anchor="end">${niceDay(last.day)}</text>` : ''}
+    <polyline class="ln" points="${pts}"/><line class="cross" id="cx" y1="${CH.t}" y2="${CH.h - CH.b}" hidden/>
+    ${d.map((h, i) => `<circle class="pt" cx="${chX(i, n)}" cy="${chY(h.overall)}" r="${n > 15 && i < n - 1 ? 0 : 5}"/>`).join('')}</svg><div class="tip" id="tip" hidden></div></div></figure>`;
+}
+function wireChart(full) {
+  const c = $('#ch');
+  if (!c) return;
+  const d = full.slice(-30), n = d.length, tip = $('#tip'), cx = $('#cx');
+  const move = e => {
+    const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * CH.w;
+    const i = d.reduce((best, _, k) => Math.abs(chX(k, n) - x) < Math.abs(chX(best, n) - x) ? k : best, 0), px = chX(i, n);
+    cx.setAttribute('x1', px); cx.setAttribute('x2', px); cx.removeAttribute('hidden');
+    tip.hidden = false; tip.innerHTML = `<b>${d[i].overall}</b> ${niceDay(d[i].day)}<br>${SKILL_NAMES.map(k => `${cap(k)[0]} ${d[i].sub[k]}`).join(' · ')}`;
+    tip.style.top = (chY(d[i].overall) > CH.h / 2 ? 0 : CH.h - CH.b - tip.offsetHeight - 6) + 'px';
+    tip.style.left = clamp(px / CH.w * b.width - tip.offsetWidth / 2, 0, b.width - tip.offsetWidth) + 'px';
+  };
+  c.onpointermove = c.onpointerdown = move;
+  c.onpointerleave = () => { tip.hidden = true; cx.setAttribute('hidden', ''); };
+}
+
+// ---------- Start ----------
+$('#nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}">${ICON[k]}<span>${n}</span></a>`).join('');
+window.addEventListener('hashchange', render);
+navigator.storage?.persist?.();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+render();
