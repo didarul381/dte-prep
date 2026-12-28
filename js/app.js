@@ -102,11 +102,37 @@ const SCREEN = {
   review: arg => reviewScreen(arg),
 
   progress() {
-    const hist = LS.get('hist', []), full = hist.filter(h => h.mode === 'full' && h.overall != null);
-    const lastFull = full.at(-1), best = Math.max(...full.map(h => h.overall));
-    page(`${band('c5', 'progress', `<h1>Progress</h1>${lastFull ? `<p class="bignum">${lastFull.overall}<small> / 160 শেষ full test-এ</small></p><p>সেরা score ${best} · target ${settings().target}</p>` : '<p>Writing ও speaking সহ একটা full test শেষ হলে এখানে আপনার score-এর graph দেখা যাবে।</p>'}`)}${full.length ? chart(full) : ''}
-      <h2>All attempts</h2>${hist.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>R</th><th>L</th><th>W</th><th>S</th><th>Score</th></tr></thead><tbody>${[...hist].reverse().map(h => `<tr data-id="${h.id}" tabindex="0"><td>${niceDay(h.day)}</td><td>${h.mode === 'full' ? 'Full test' : SECS[h.only].n}</td>${SKILL_NAMES.map(k => `<td>${h.sub[k] ?? '–'}</td>`).join('')}<td><b>${h.mode === 'full' ? h.overall ?? '–' : h.sec[h.only] ?? '–'}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">এখনো কোনো test দেননি।</p>'}`);
-    $$('tr[data-id]').forEach(r => { r.onclick = () => { location.hash = '#result/' + r.dataset.id; }; r.onkeydown = e => { if (e.key === 'Enter') r.click(); }; });
+    const hist = LS.get('hist', []), full = hist.filter(h => h.mode === 'full' && h.overall != null), target = settings().target;
+    const now = full.at(-1), prev = full.at(-2), first = full[0], best = Math.max(...full.map(h => h.overall));
+    const active = new Set([...hist.map(h => h.day), ...Object.entries(dictAll()).filter(([, d]) => d.best != null).map(([d]) => d)]);
+    const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return [dayKey(d), 'রবি,সোম,মঙ্গল,বুধ,বৃহঃ,শুক্র,শনি'.split(',')[d.getDay()]]; });
+    const weekN = week.filter(([d]) => active.has(d)).length;
+    const secs = Object.keys(SECS).map(k => { const v = hist.map(h => h.sec?.[k]).filter(x => x != null); return { k, now: v.at(-1), diff: v.length > 1 ? v.at(-1) - v.at(-2) : null }; }).filter(x => x.now != null);
+    const focus = secs.filter(x => x.now < target).sort((a, b) => a.now - b.now).slice(0, 3), up = secs.filter(x => x.diff > 0 && !focus.includes(x)).sort((a, b) => b.diff - a.diff).slice(0, 3);
+    const secRow = x => `<button class="row" data-prac="${x.k}">${chip(SKILL_LOOK[SECS[x.k].skill])}<span class="grow">${SECS[x.k].n}<small>${x.now < target ? `target থেকে ${target - x.now} দূরে` : 'target ছুঁয়েছে'}</small></span>${delta(x.diff)}<b>${x.now}</b></button>`;
+    const low = now && [...SKILL_NAMES].filter(k => now.sub[k] != null).sort((a, b) => now.sub[a] - now.sub[b])[0];
+    page(`${now
+      ? band('c5 deep', 'progress', `<h1>Progress</h1><p>শেষ full test, ${niceDay(now.day)}</p><p class="bignum"><span data-n>${now.overall}</span><small> / 160 · ${cefr(now.overall)}</small></p><p><b>${now.overall >= target ? `Target ${target} ছুঁয়েছেন!` : `Target ${target} থেকে ${target - now.overall} point দূরে`}</b></p>${ring((now.overall - 10) / 150)}`)
+      : band('c5 deep', 'progress', `<h1>Progress</h1><p>${hist.length ? 'Practice চলছে। Writing ও speaking-এর নম্বরসহ একটা full test শেষ হলে এখানে আপনার মোট score আর graph দেখা যাবে।' : 'প্রথম test দিলে এখানে দেখবেন আপনার score কত, কতটা উন্নতি হচ্ছে, আর কোথায় জোর দিতে হবে।'}</p><a class="btn light" href="#home">Full test দিন</a>`)}
+      <div class="tiles over"><div>${ICON.flame}<b data-n>${active.size}</b><span>দিন practice করেছেন</span></div><div>${ICON.practice}<b data-n>${hist.filter(h => h.mode === 'full').length}</b><span>full test দিয়েছেন</span></div><div>${ICON.progress}<b>${now ? best : '—'}</b><span>সেরা score</span></div></div>
+      <h2>গত ৭ দিন</h2><div class="card week"><ol>${week.map(([d, n], i) => `<li class="${active.has(d) ? 'on' : ''}${i === 6 ? ' now' : ''}"><i>${active.has(d) ? ICON.check : ''}</i><small>${i === 6 ? 'আজ' : n}</small><span class="sr">${active.has(d) ? 'practice করেছেন' : 'practice হয়নি'}</span></li>`).join('')}</ol><p>${weekN === 7 ? 'টানা ৭ দিন practice করেছেন। দারুণ!' : weekN ? `৭ দিনের মধ্যে ${weekN} দিন practice করেছেন।${active.has(dayKey()) ? '' : ' আজকেরটা এখনো বাকি।'}` : 'এই সপ্তাহে এখনো practice হয়নি। আজ ছোট একটা section দিয়ে শুরু করুন।'}</p></div>
+      ${now ? `<h2>Score বাড়ছে কি?</h2><p class="lead">${full.length === 1 ? 'এটা আপনার প্রথম score। আরেকটা full test দিলে উন্নতি বোঝা যাবে।' : now.overall > first.overall ? `প্রথম test-এ ছিল ${first.overall}, এখন ${now.overall}। <b>${now.overall - first.overall} point বেড়েছে।</b>` : now.overall === first.overall ? `প্রথম test-এও ${first.overall} ছিল, এখনো তাই আছে।` : `প্রথম test-এ ছিল ${first.overall}, এখন ${now.overall}। একটা test-এ কম আসা স্বাভাবিক, কয়েকটা test মিলিয়ে দেখুন।`}</p>${chart(full)}
+      <h2>কোন skill কেমন</h2>${skillBars(now.sub, prev?.sub, target)}<p class="muted small under">দাগটা আপনার target (${target})।${prev ? ' তীরচিহ্ন আগের full test-এর তুলনায়।' : ''}${low && now.sub[low] < target ? ` এখন সবচেয়ে কম <b>${cap(low)}</b>-এ।` : ''}</p>` : ''}
+      ${secs.length ? `<h2>এগুলোতে জোর দিন</h2>${focus.length ? `<p class="muted small">চাপ দিলেই practice শুরু হবে।</p><div class="list">${focus.map(secRow).join('')}</div>` : `<div class="okbox">যেসব section দিয়েছেন, সবগুলোতে target ছুঁয়েছেন।</div>`}` : ''}
+      ${up.length ? `<h2>এগুলোতে উন্নতি হয়েছে</h2><p class="muted small">আগেরবারের score-এর তুলনায়।</p><div class="list">${up.map(secRow).join('')}</div>` : ''}
+      ${hist.length ? '<h2>আগের সব result</h2><p class="muted small">চাপ দিলে উত্তর আর ভুলগুলো দেখা যাবে।</p><div id="past"></div>' : ''}`);
+    let shown = 10;
+    const past = () => {
+      const all = [...hist].reverse(), days = {};
+      for (const h of all.slice(0, shown)) (days[h.day] ||= []).push(h);
+      $('#past').innerHTML = Object.entries(days).map(([d, l]) => `<h3 class="dayh">${d === dayKey() ? 'আজ' : niceDay(d)}</h3><div class="list">${l.map(h => {
+        const isFull = h.mode === 'full', v = isFull ? h.overall : h.sec[h.only];
+        return `<a class="row" href="#result/${esc(h.id)}">${chip(isFull ? ['c1', 'practice'] : SKILL_LOOK[SECS[h.only].skill])}<span class="grow">${isFull ? 'Full test' : SECS[h.only].n}<small>${isFull ? 'পুরো পরীক্ষা' : cap(SECS[h.only].skill) + ' practice'}</small></span>${v == null ? '<small class="wait1">নম্বর বাকি</small>' : `<b>${v}</b>`}</a>`;
+      }).join('')}</div>`).join('') + (all.length > shown ? `<button class="btn ghost" id="more">আরও ${all.length - shown}টা দেখুন</button>` : '');
+      if ($('#more')) $('#more').onclick = () => { shown = all.length; past(); };
+    };
+    if (hist.length) past();
+    wirePractice();
     wireChart(full);
   },
 
@@ -248,7 +274,9 @@ async function markAndShow(att) {
 }
 
 // ---------- Result ----------
-const skillBars = sub => `<div class="bars">${SKILL_NAMES.map(k => `<div class="bar ${SKILL_LOOK[k][0]}"><span>${cap(k)}</span><i><u style="width:${sub[k] == null ? 0 : (sub[k] - 10) / 1.5}%"></u></i><b>${sub[k] ?? '—'}</b></div>`).join('')}</div>`;
+// With a target the bar shows a mark there; with an earlier result it also shows the change.
+const delta = d => d == null ? '' : `<small class="delta ${d > 0 ? 'good' : d < 0 ? 'bad' : ''}">${d ? `${d > 0 ? '▲' : '▼'} ${Math.abs(d)}` : 'একই'}<span class="sr">${d > 0 ? 'বেড়েছে' : d < 0 ? 'কমেছে' : ''}</span></small>`;
+const skillBars = (sub, was, target) => `<div class="bars ${was ? 'cmp' : ''}">${SKILL_NAMES.map(k => `<div class="bar ${SKILL_LOOK[k][0]}"><span>${cap(k)}</span><i>${target ? `<s style="left:${(target - 10) / 1.5}%"></s>` : ''}<u style="width:${sub[k] == null ? 0 : (sub[k] - 10) / 1.5}%"></u></i><b>${sub[k] ?? '—'}</b>${was ? delta(sub[k] == null || was[k] == null ? null : sub[k] - was[k]) || '<small></small>' : ''}</div>`).join('')}</div>`;
 
 function showResult(att) {
   const r = att.res, full = !att.only, target = settings().target;
@@ -286,12 +314,12 @@ function chart(full) {
   const d = full.slice(-30), n = d.length, tg = settings().target;
   const pts = d.map((h, i) => `${chX(i, n)},${chY(h.overall)}`).join(' ');
   const last = d[n - 1];
-  return `<figure class="chart"><figcaption>Overall score, last ${n} full test${n > 1 ? 's' : ''}</figcaption><div class="cwrap"><svg viewBox="0 0 ${CH.w} ${CH.h}" id="ch" role="img" aria-label="Overall score by test. Latest ${last.overall}, target ${tg}.">
+  return `<figure class="chart"><figcaption>${n > 1 ? `শেষ ${n}টা full test-এর score` : 'Full test-এর score'}</figcaption><div class="cwrap"><svg viewBox="0 0 ${CH.w} ${CH.h}" id="ch" role="img" aria-label="Overall score by test. Latest ${last.overall}, target ${tg}.">
     ${[40, 80, 120, 160].map(v => `<line class="grid" x1="${CH.l}" x2="${CH.w - CH.r}" y1="${chY(v)}" y2="${chY(v)}"/><text x="${CH.l - 8}" y="${chY(v) + 4}" text-anchor="end">${v}</text>`).join('')}
     <line class="tgt" x1="${CH.l}" x2="${CH.w - CH.r}" y1="${chY(tg)}" y2="${chY(tg)}"/><text x="${CH.l + 4}" y="${chY(tg) - 6}">Target ${tg}</text>
     <text x="${chX(0, n)}" y="${CH.h - 8}" text-anchor="${n === 1 ? 'middle' : 'start'}">${niceDay(d[0].day)}</text>${n > 1 ? `<text x="${chX(n - 1, n)}" y="${CH.h - 8}" text-anchor="end">${niceDay(last.day)}</text>` : ''}
     <polyline class="ln" points="${pts}"/><line class="cross" id="cx" y1="${CH.t}" y2="${CH.h - CH.b}" hidden/>
-    ${d.map((h, i) => `<circle class="pt" cx="${chX(i, n)}" cy="${chY(h.overall)}" r="${n > 15 && i < n - 1 ? 0 : 5}"/>`).join('')}</svg><div class="tip" id="tip" hidden></div></div></figure>`;
+    ${d.map((h, i) => `<circle class="pt" cx="${chX(i, n)}" cy="${chY(h.overall)}" r="${n > 15 && i < n - 1 ? 0 : 5}"/>`).join('')}<text class="end" x="${chX(n - 1, n) + (n === 1 ? 0 : 4)}" y="${chY(last.overall) + (last.overall < tg && tg - last.overall < 25 ? 22 : -12)}" text-anchor="${n === 1 ? 'middle' : 'end'}">${last.overall}</text></svg><div class="tip" id="tip" hidden></div></div></figure>`;
 }
 function wireChart(full) {
   const c = $('#ch');
@@ -301,7 +329,7 @@ function wireChart(full) {
     const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * CH.w;
     const i = d.reduce((best, _, k) => Math.abs(chX(k, n) - x) < Math.abs(chX(best, n) - x) ? k : best, 0), px = chX(i, n);
     cx.setAttribute('x1', px); cx.setAttribute('x2', px); cx.removeAttribute('hidden');
-    tip.hidden = false; tip.innerHTML = `<b>${d[i].overall}</b> ${niceDay(d[i].day)}<br>${SKILL_NAMES.map(k => `${cap(k)[0]} ${d[i].sub[k]}`).join(' · ')}`;
+    tip.hidden = false; tip.innerHTML = `<b>${d[i].overall}</b> ${niceDay(d[i].day)}<br>${SKILL_NAMES.map((k, j) => `${cap(k)} ${d[i].sub[k] ?? '—'}${j === 1 ? '<br>' : j === 3 ? '' : ' · '}`).join('')}`;
     tip.style.top = (chY(d[i].overall) > CH.h / 2 ? 0 : CH.h - CH.b - tip.offsetHeight - 6) + 'px';
     tip.style.left = clamp(px / CH.w * b.width - tip.offsetWidth / 2, 0, b.width - tip.offsetWidth) + 'px';
   };
