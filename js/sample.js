@@ -93,3 +93,10 @@ const SAMPLE = {
   ws: 'Some people prefer to live in a big city, while others prefer a small town. Which do you prefer, and why? Give specific reasons and examples.',
   ss: 'Describe a person who has influenced your life. How did you meet this person, what did you learn from them, and how has it changed the way you live?',
 };
+
+// The invented words of the built-in test, each with the real word it looks like.
+const SAMPLE_LIKE = {
+  frindle: ['friendly', 'বন্ধুসুলভ'], plomer: ['plumber', 'পানির মিস্ত্রি'], garnow: ['garden', 'বাগান'], steach: ['teach', 'শেখানো'],
+  mendorous: ['tremendous', 'বিশাল, দারুণ'], unclisp: ['unclasp', 'আঁকড়ে ধরা জিনিস ছাড়া'], pertation: ['presentation', 'উপস্থাপনা'], brastful: ['boastful', 'অহংকারী'],
+  obsellient: ['obedient', 'বাধ্য'], vernactive: ['vernacular', 'স্থানীয় ভাষা'], disquorate: ['discourage', 'নিরুৎসাহিত করা'], calumbrous: ['cumbersome', 'ভারী ও ঝামেলার'],
+};

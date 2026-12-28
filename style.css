@@ -111,9 +111,6 @@ tr[data-id] { cursor: pointer; }
 .good { color: var(--good); background: var(--good-bg); }
 .bad { color: var(--bad); background: var(--bad-bg); }
 .mid { color: var(--mid); background: var(--mid-bg); }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0 16px; }
-.chips span { padding: 4px 10px; border-radius: 8px; }
-.chips svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
 .fb { background: var(--bg); border-radius: var(--r); padding: 14px; margin-top: 10px; }
 .crit { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .88rem; margin-bottom: 8px; }
 .mist { padding-left: 18px; }
@@ -276,6 +273,21 @@ form.card { padding-bottom: 16px; }
 .bn.big { font-size: 1.35rem; font-weight: 600; }
 .flash .q { background: var(--bg); margin: 0; }
 .fbk { margin: 14px 0 0; }
+
+/* Read and Select review */
+.wh { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; font-size: .95rem; }
+.wh svg { width: 18px; height: 18px; }
+.wrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.wrow:has(+ .wh) { margin-bottom: 12px; border-bottom: 0; }
+.wrow p { margin: 2px 0 0; }
+.wmain, .wlike { flex: 1; min-width: 0; }
+.wmain > b, .wlike > b { font-size: 1.1rem; }
+.wmain small, .wlike small { display: block; color: var(--mut); }
+.wlike { padding: 8px 12px; border-radius: 12px; background: var(--good-bg); }
+.wlike > b { color: var(--good); }
+.wrow .icon { flex: none; color: var(--acc); }
+#wnote:empty { display: none; }
+#wnote { padding: 10px 0; }
 
 /* Test */
 .test { min-height: 100dvh; display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; padding-top: env(safe-area-inset-top); }

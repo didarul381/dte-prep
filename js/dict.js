@@ -96,6 +96,8 @@ unprecedented|adjective|নজিরবিহীন|never having happened before
 };
 const bankWords = l => BANK[l].split('\n').map(x => { const [w, pos, bn, en, ex] = x.split('|'); return { w, pos, bn, en, ex }; });
 
+const builtInWords = () => ({ ...Object.fromEntries([1, 2, 3].flatMap(bankWords).map(x => [x.w, { bn: x.bn }])), ...Object.fromEntries(Object.entries(SAMPLE_LIKE).map(([w, [like, bn]]) => [w, { like, bn }])) });
+
 const dictAll = () => LS.get('dict', {});
 const dictCount = (mins = LS.get('plan', null)?.mins ?? 30) => clamp(Math.round(20 + mins / 3), 30, 50);   // 30, 40 or 50 a day
 const knownWords = () => new Set([...LS.get('vocab', []).map(x => x.w.toLowerCase()), ...Object.values(dictAll()).flatMap(d => d.words.map(x => x.w))]);

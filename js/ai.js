@@ -337,6 +337,21 @@ Shape: {"expl":{"<id>":"..."},"words":[{"w":"","bn":"Bangla meaning","ex":"examp
   return att;
 }
 
+// Read and Select review: { word: { bn, ex } } for real words, { word: { like, bn } } for invented ones.
+async function explainWords(items) {
+  const real = items.filter(x => x.real).map(x => x.w), fake = items.filter(x => !x.real).map(x => x.w);
+  const d = await chatJSON('You are a friendly English teacher for a Bangla speaker. Output JSON.', `"real" are English words: give "bn", a short Bangla meaning in Bangla script, and "ex", a simple example sentence of 6-12 words with the word.
+"fake" are invented words: give "like", the common real English dictionary word that looks or sounds most similar, and "bn", the short Bangla meaning of that real word.
+real: ${JSON.stringify(real)}
+fake: ${JSON.stringify(fake)}
+Shape: {"real":{"<word>":{"bn":"","ex":""}},"fake":{"<word>":{"like":"","bn":""}}}`, x => (need(x.real || x.fake, 'word meanings'), x));
+  const out = {}, bn = o => /[\u0980-\u09FF]/.test(o?.bn || '');
+  for (const w of real) if (bn(d.real?.[w])) out[w] = { bn: String(d.real[w].bn), ex: String(d.real[w].ex || '') };
+  for (const w of fake) { const o = d.fake?.[w], like = String(o?.like || '').trim().toLowerCase(); if (bn(o) && /^[a-z]+$/.test(like) && !fake.includes(like)) out[w] = { like, bn: String(o.bn) }; }
+  need(Object.keys(out).length, 'word meanings');
+  return out;
+}
+
 async function finalize(att) {
   att.res ||= { open: {}, expl: {} };
   Object.assign(att.res, computeScores(att));

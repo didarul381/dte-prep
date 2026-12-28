@@ -257,12 +257,13 @@ function showResult(att) {
   for (const [id, a] of Object.entries(att.ans)) (groups[a.t === 'sum' ? 'il' : a.t] ||= []).push([id, a]);
   const look = full ? ['c1', 'practice'] : SKILL_LOOK[SECS[att.only].skill];
   entering = true;
-  page(`${band(look[0], look[1], `<p class="over">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}${main ? ring((main - 10) / 150) : ''}`)}
+  page(`${band(look[0], look[1], `<p class="over">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}${att.only === 'rs' ? `<p><b>${groups.rs.length}টা শব্দের মধ্যে ${groups.rs.filter(([, a]) => a.s).length}টা ঠিক</b></p>` : ''}${main ? ring((main - 10) / 150) : ''}`)}
     ${pending ? `<div class="warn">${pending}টা writing/speaking উত্তরে এখনো নম্বর হয়নি।${att.error ? '<br>' + esc(att.error) : ''}<br>${hasKey() ? '<button class="btn" id="mark">Mark now</button>' : '<a href="#settings">API key দিন</a>, তারপর এই result আবার খুলুন।'}</div>` : att.error ? `<div class="warn">কিছু ব্যাখ্যা তৈরি হয়নি: ${esc(att.error)} <button class="link" id="mark">আবার চেষ্টা করুন</button></div>` : ''}
     ${full ? skillBars(r.sub) : ''}
-    <h2>উত্তর দেখুন</h2><p class="muted small">এটা practice-এর আনুমানিক score, Duolingo-র official score নয়।</p>
-    ${Object.keys(SECS).filter(k => groups[k]).map(k => `<details class="sec" ${full ? '' : 'open'}><summary><span>${SECS[k].n}</span><b>${r.sec[k] ?? '—'}</b></summary>${k === 'rs' ? reviewWords(groups[k]) : groups[k].map(([id, a]) => reviewItem(id, a, att)).join('')}</details>`).join('')}
+    ${att.only === 'rs' ? '<p class="muted small">Yes/No প্রশ্নে আন্দাজ করলেও প্রায় অর্ধেক ঠিক হয়। তাই অর্ধেক ঠিক হলে score কম আসে, তার বেশি ঠিক হলে দ্রুত বাড়ে।</p>' : ''}<h2>উত্তর দেখুন</h2><p class="muted small">এটা practice-এর আনুমানিক score, Duolingo-র official score নয়।</p>
+    ${Object.keys(SECS).filter(k => groups[k]).map(k => `<details class="sec" ${full ? '' : 'open'}><summary><span>${SECS[k].n}</span><b>${r.sec[k] ?? '—'}</b></summary>${k === 'rs' ? '<div id="rsw"></div>' : groups[k].map(([id, a]) => reviewItem(id, a, att)).join('')}</details>`).join('')}
     ${LS.get('plan', null) ? '<a class="btn" href="#prep">আজকের routine</a> <a class="btn ghost" href="#home">Home</a>' : '<a class="btn" href="#home">Home</a>'}`);
+  if (groups.rs) wireWords(groups.rs, att);
   if ($('#mark')) $('#mark').onclick = () => markAndShow(att);
   $$('[data-clip]').forEach(b => b.onclick = async () => {
     const blob = await DB.get(b.dataset.clip);
@@ -271,7 +272,46 @@ function showResult(att) {
   });
   $$('[data-say]').forEach(b => b.onclick = () => { const a = att.ans[b.dataset.say]; say(att.testId, a.say, a.voice).catch(() => { }); });
 }
-const reviewWords = list => `<div class="chips">${list.map(([, a]) => `<span class="${a.s ? 'good' : 'bad'}">${a.s ? ICON.check : ICON.x}${esc(a.w)} <small>${a.real ? 'real' : 'fake'}</small></span>`).join('')}</div>`;
+
+// Read and Select: mistakes first; an invented word is shown next to the real word it looks like.
+function reviewWords(list, att) {
+  const known = { ...builtInWords(), ...att.res.words };
+  const row = ([, a]) => {
+    const i = known[a.w] || {}, hear = w => `<button class="icon" data-hear="${esc(w)}" aria-label="Hear ${esc(w)}">${ICON.sound}</button>`;
+    return `<div class="wrow"><div class="wmain"><b lang="en">${esc(a.w)}</b> <span class="tag ${a.real ? 'good' : 'mid'}">${a.real ? 'আসল শব্দ' : 'বানানো শব্দ'}</span>
+      ${a.s ? '' : `<small>${a.v == null ? 'সময়ের মধ্যে উত্তর দেননি' : `আপনি বলেছেন ${a.v ? 'Yes (আসল)' : 'No (বানানো)'}`}</small>`}
+      ${a.real && i.bn ? `<p class="bn">${esc(i.bn)}</p>` : ''}</div>
+      ${a.real ? hear(a.w) : i.like ? `<div class="wlike"><small>কাছাকাছি আসল শব্দ</small><b lang="en">${esc(i.like)}</b><p class="bn">${esc(i.bn)}</p></div>${hear(i.like)}` : ''}</div>`;
+  };
+  const bad = list.filter(([, a]) => !a.s), good = list.filter(([, a]) => a.s);
+  return `${bad.length ? `<h3 class="wh bad">${ICON.x} ভুল হয়েছে ${bad.length}টা</h3>${bad.map(row).join('')}` : ''}${good.length ? `<h3 class="wh good">${ICON.check} ঠিক হয়েছে ${good.length}টা</h3>${good.map(row).join('')}` : ''}<p class="muted small" id="wnote" role="status"></p>`;
+}
+// Meanings and look-alikes come from the AI once per result and are kept with it.
+async function wireWords(list, att) {
+  const box = $('#rsw');
+  if (!box) return;
+  const draw = () => { box.innerHTML = reviewWords(list, att); $$('#rsw [data-hear]').forEach(b => b.onclick = () => browserSay(b.dataset.hear).catch(() => { })); };
+  draw();
+  const known = { ...builtInWords(), ...att.res.words }, ask = list.map(([, a]) => a).filter(a => !known[a.w]);
+  if (!ask.length) return;
+  if (!hasKey()) { $('#wnote').textContent = 'Settings-এ API key দিলে সব শব্দের অর্থ আর কাছাকাছি আসল শব্দ দেখা যাবে।'; return; }
+  const load = async () => {
+    $('#wnote').textContent = 'শব্দের অর্থ আনা হচ্ছে…';
+    try {
+      const got = await explainWords(ask);
+      att.res.words = { ...att.res.words, ...Object.fromEntries(ask.map(a => [a.w, {}])), ...got };   // a word without a usable answer is not asked again
+      await DB.set('att:' + att.id, att);
+      addVocab(list.filter(([, a]) => a.real && !a.s && got[a.w]).map(([, a]) => ({ w: a.w, bn: got[a.w].bn, ex: got[a.w].ex })));
+      if (box.isConnected) draw();
+    } catch (e) {
+      if (!box.isConnected) return;
+      $('#wnote').innerHTML = `শব্দের অর্থ আনা যায়নি: ${esc(e.message)} <button class="link" id="wre">আবার চেষ্টা করুন</button>`;
+      $('#wre').onclick = load;
+    }
+  };
+  const sec = box.closest('details');
+  if (sec.open) load(); else sec.addEventListener('toggle', load, { once: true });   // in a full test, only when it is opened
+}
 
 function reviewItem(id, a, att) {
   const sayBtn = a.say ? `<button class="link" data-say="${id}">${ICON.sound} শুনুন</button>` : '';
