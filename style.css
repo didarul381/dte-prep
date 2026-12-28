@@ -123,6 +123,36 @@ ins { color: var(--good); text-decoration: none; font-weight: 600; }
 .spin { width: 44px; height: 44px; margin: 0 auto 20px; border: 4px solid var(--line); border-top-color: var(--acc); border-radius: 50%; animation: s 1s linear infinite; }
 @keyframes s { to { transform: rotate(1turn); } }
 
+/* Preparation */
+.meter { height: 8px; border-radius: 4px; background: rgb(255 255 255 / .25); overflow: hidden; margin: 0 0 12px; }
+.meter i { display: block; height: 100%; background: var(--sun); }
+.grow { flex: 1; }
+.tick { width: 26px; height: 26px; flex: none; border: 2px solid var(--line); border-radius: 50%; display: grid; place-items: center; }
+.tick.on { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+.tick svg { width: 16px; height: 16px; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pick { position: relative; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; }
+.pick span { display: block; height: 100%; background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.pick b, .pick small { display: block; }
+.pick small { color: var(--mut); }
+.pick input:checked + span { border-color: var(--acc); background: var(--soft); box-shadow: inset 0 0 0 1px var(--acc); }
+.pick input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 12px; }
+.day { min-height: 50px; padding: 4px 0; border: 1.5px solid transparent; border-radius: 10px; background: var(--card); font-weight: 600; line-height: 1.25; }
+.day small { display: block; font-size: .68rem; font-weight: 500; color: var(--mut); }
+.day.done { background: var(--good-bg); color: var(--good); }
+.day.part { background: var(--mid-bg); color: var(--mid); }
+.day.miss { background: var(--bad-bg); color: var(--bad); }
+.day.done small, .day.part small, .day.miss small { color: inherit; }
+.day.now { border-color: var(--acc); }
+.day[data-on] { box-shadow: 0 0 0 2px var(--sun); }
+.dayinfo { padding: 14px 16px; margin-bottom: 14px; }
+.dayinfo ul { margin: 8px 0 0; padding-left: 20px; }
+.lesson { margin: 0; padding: 16px 18px 16px 38px; line-height: 1.7; }
+.lesson li + li { margin-top: 8px; }
+@media (max-width: 430px) { #nav a { font-size: .66rem; } }
+
 /* Test */
 .test { min-height: 100dvh; display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
 .test.wide { max-width: 1080px; }
