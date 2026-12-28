@@ -57,7 +57,13 @@ function ctest(text) {
 
 // Harder items are worth more: result range for each difficulty level.
 const RANGE = { 1: [0, 0.65], 2: [0.15, 0.9], 3: [0.35, 1] };
-const ability = (s, level) => { const [lo, hi] = RANGE[level] || RANGE[2]; return lo + s * (hi - lo); };
+// The low end is a bonus for hard items. It is earned: full from FULL_BONUS correct, none at zero correct.
+const FULL_BONUS = 0.5;
+function ability(items) {   // items: [{ s, l }] of one section
+  const range = items.map(a => RANGE[a.l] || RANGE[2]);
+  const bonus = Math.min(1, mean(items.map(a => a.s)) / FULL_BONUS);
+  return mean(items.map((a, i) => range[i][0] * bonus + a.s * (range[i][1] - range[i][0])));
+}
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
@@ -78,9 +84,9 @@ const OPEN = ['sum', 'wp', 'iw', 'sp', 'rts', 'is', 'ws', 'ss'];
 function computeScores(att) {
   const sec = {};
   const by = {};
-  for (const a of Object.values(att.ans)) if (typeof a.s === 'number') (by[a.t] ||= []).push(ability(a.s, a.l));
+  for (const a of Object.values(att.ans)) if (typeof a.s === 'number') (by[a.t] ||= []).push(a);
   for (const [t, list] of Object.entries(by)) {
-    let m = mean(list);
+    let m = ability(list);
     if (t === 'rs') m = clamp((m - 0.4) / 0.58, 0, 1);   // yes/no questions: remove the guessing advantage
     sec[t] = toScale(m);
   }
