@@ -96,6 +96,7 @@ function planView() {
 
 const taskName = t => t === 'full' ? 'Full mock test' : t === 'words' ? 'Words revision' : t === 'dict' ? 'Dictionary: নতুন শব্দ' : t === 'guide' ? 'DET Guide পড়ুন' : SECS[t].n;
 const taskNote = (t, mins) => `${taskMin(t, mins)} min · ${t === 'full' ? 'নিজের level জানুন' : t === 'words' ? 'জমা শব্দ ঝালাই' : t === 'dict' ? `${dictCount(mins)}টা শব্দ পড়ুন, তারপর test` : t === 'guide' ? 'পরীক্ষার পুরো ধারণা' : cap(SECS[t].skill)}`;
+const taskLook = t => ({ full: ['c1', 'practice'], words: ['c2', 'words'], dict: ['c2', 'words'], guide: ['c4', 'guide'] })[t] || SKILL_LOOK[SECS[t].skill];
 const meter = f => `<div class="meter"><i style="width:${Math.round(f * 100)}%"></i></div>`;
 
 function prepScreen(arg) {
@@ -104,11 +105,10 @@ function prepScreen(arg) {
   const { plan, ti, days, today } = v;
   if (v.over) return prepFinished(v);
   const next = today.tasks.find(t => !taskDone(plan, today.day, t)), ph = planPhase(ti, plan.days);
-  page(`<h1>Preparation</h1>
-    <section class="hero"><p>${plan.days} দিনের plan · ${ph.n}</p><p class="bignum">Day ${ti + 1}<small> / ${plan.days}</small></p>${meter(today.done / today.tasks.length)}
-      <p>${next ? `আজ ${today.tasks.length}টার মধ্যে ${today.done}টা কাজ শেষ। ${ph.d}` : 'আজকের সব কাজ শেষ। কাল আবার দেখা হবে!'}</p>${next ? `<button class="btn light" data-task="${next}">${today.done ? 'পরের কাজ' : 'শুরু করুন'}: ${taskName(next)}</button>` : ''}</section>
+  page(`${band('c1', 'prep', `<h1>Preparation</h1><p>${plan.days} দিনের plan · ${ph.n}</p><p class="bignum">Day ${ti + 1}<small> / ${plan.days}</small></p>${meter(today.done / today.tasks.length)}
+      <p>${next ? `আজ ${today.tasks.length}টার মধ্যে ${today.done}টা কাজ শেষ। ${ph.d}` : 'আজকের সব কাজ শেষ। কাল আবার দেখা হবে!'}</p>${next ? `<button class="btn light" data-task="${next}">${today.done ? 'পরের কাজ' : 'শুরু করুন'}: ${taskName(next)}</button>` : ''}`)}
     ${hasKey() ? '' : '<div class="warn">API key ছাড়া প্রতিদিন একই built-in প্রশ্ন আসবে, আর writing ও speaking-এর নম্বর হবে না। <a href="#settings">Settings-এ key দিন</a>।</div>'}
-    <h2>আজকের routine</h2><div class="list">${today.tasks.map(t => { const ok = taskDone(plan, today.day, t); return `<button class="row task" data-task="${t}"><span class="tick ${ok ? 'on' : ''}">${ok ? ICON.check : ''}</span><span class="grow">${taskName(t)}<small>${taskNote(t, plan.mins)}</small></span><b>${ok ? 'শেষ' : '→'}</b></button>`; }).join('')}</div>
+    <h2>আজকের routine</h2><div class="list">${today.tasks.map(t => { const ok = taskDone(plan, today.day, t); return `<button class="row task" data-task="${t}"><span class="tick ${taskLook(t)[0]} ${ok ? 'on' : ''}">${ICON[ok ? 'check' : taskLook(t)[1]]}</span><span class="grow">${taskName(t)}<small>${taskNote(t, plan.mins)}</small></span><b>${ok ? 'শেষ' : '→'}</b></button>`; }).join('')}</div>
     <h2>পুরো routine</h2><p class="muted small">যেকোনো দিনে চাপ দিয়ে দেখুন। আপনার score অনুযায়ী সামনের দিনগুলো বদলাতে পারে।</p>
     <div class="days">${days.map(d => `<button class="day ${d.st} ${d.i === ti ? 'now' : ''}" data-day="${d.i}" aria-label="Day ${d.i + 1}, ${DAY_ST[d.st]}${isMockDay(d.i, plan.days) ? ', mock test' : ''}">${d.i + 1}<small>${d.st === 'done' ? '✓' : d.st === 'miss' ? '✕' : isMockDay(d.i, plan.days) ? 'Mock' : '·'}</small></button>`).join('')}</div>
     <div id="dd" class="card dayinfo" aria-live="polite" hidden></div>
@@ -137,7 +137,7 @@ function prepSetup(v) {
   if (exam >= PLAN_LIMIT[0] && exam <= PLAN_LIMIT[1] && !opts.some(o => o[0] === exam)) opts.push([exam, `${exam} দিন`, 'আপনার exam পর্যন্ত']);
   const pick = old?.days ?? (exam >= PLAN_LIMIT[0] && exam <= PLAN_LIMIT[1] ? exam : 30), listed = opts.some(o => o[0] === pick), mins = old?.mins ?? 60;
   const radio = (name, val, on, title, note) => `<label class="pick"><input type="radio" name="${name}" value="${val}" ${on ? 'checked' : ''}><span><b>${title}</b><small>${note}</small></span></label>`;
-  page(`<h1>${old ? 'নতুন plan বানান' : 'Preparation plan'}</h1><p class="muted">কত দিন সময় আছে বলুন, প্রতিদিনের routine তৈরি হয়ে যাবে। প্রতিদিন শুধু সেদিনের কাজগুলো করুন।</p>
+  page(`${band('c1', 'prep', `<h1>${old ? 'নতুন plan বানান' : 'Preparation plan'}</h1><p>কত দিন সময় আছে বলুন, প্রতিদিনের routine তৈরি হয়ে যাবে। প্রতিদিন শুধু সেদিনের কাজগুলো করুন।</p>`)}
     <form id="pf"><h2>কত দিন প্রস্তুতি নেবেন?</h2><div class="picks">${opts.map(o => radio('days', o[0], o[0] === pick, o[1], o[2])).join('')}${radio('days', 'own', !listed, 'নিজের মতো', `${PLAN_LIMIT[0]}–${PLAN_LIMIT[1]} দিন`)}</div>
     <label class="field" id="own" ${listed ? 'hidden' : ''}><span>কত দিন?</span><input name="own" type="number" inputmode="numeric" min="${PLAN_LIMIT[0]}" max="${PLAN_LIMIT[1]}" value="${listed ? 20 : pick}"></label>
     <h2>প্রতিদিন কত সময় দেবেন?</h2><div class="picks">${[[30, 'ব্যস্ত থাকলে'], [60, 'ভালো গতি'], [90, 'দ্রুত উন্নতি']].map(([m, n]) => radio('mins', m, m === mins, `${m} min`, n)).join('')}</div>
@@ -159,14 +159,14 @@ function prepSetup(v) {
 function prepFinished({ plan, days }) {
   const end = addDays(plan.start, plan.days - 1), full = LS.get('hist', []).filter(h => h.mode === 'full' && h.overall != null && h.day >= plan.start && h.day <= end);
   const a = full[0], b = full.at(-1);
-  page(`<h1>Preparation</h1><section class="hero"><p>${plan.days} দিনের plan শেষ</p><p class="bignum">${days.filter(d => d.st === 'done').length}<small> / ${plan.days} দিন পুরো করেছেন</small></p>${full.length > 1 ? `<p>প্রথম mock test: ${a.overall}, শেষ mock test: ${b.overall}</p>` : ''}</section>
+  page(`${band('c1', 'prep', `<h1>Preparation</h1><p>${plan.days} দিনের plan শেষ</p><p class="bignum">${days.filter(d => d.st === 'done').length}<small> / ${plan.days} দিন পুরো করেছেন</small></p>${full.length > 1 ? `<p>প্রথম mock test: ${a.overall}, শেষ mock test: ${b.overall}</p>` : ''}`)}
     <p></p><a class="btn" href="#prep/new">নতুন plan বানান</a> <a class="btn ghost" href="#progress">Progress দেখুন</a>`);
 }
 
 function lessonScreen(k) {
   const l = LESSONS[k], s = SECS[k];
   if (!l) { location.replace('#prep'); return; }
-  page(`<p class="muted">${cap(s.skill)} · ${s.time}</p><h1>${s.n}</h1><p>${s.help}</p>
+  page(`${band(...SKILL_LOOK[s.skill], `<p class="over">${cap(s.skill)} · ${s.time}</p><h1>${s.n}</h1><p>${s.help}</p>`)}
     <h2>কৌশল</h2><ol class="card lesson">${l.tips.map(t => `<li>${t}</li>`).join('')}</ol>
     <h2>${['writing', 'speaking'].includes(s.skill) ? 'কাজে লাগবে এমন বাক্য' : 'উদাহরণ'}</h2><div class="list">${l.ex.map(x => `<div class="row"><span lang="en">${esc(x)}</span></div>`).join('')}</div>
     <p></p><button class="btn" data-prac="${k}">Practice শুরু করুন</button> <a class="btn ghost" href="#prep">Routine-এ ফিরুন</a>`);

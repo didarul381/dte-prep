@@ -149,11 +149,10 @@ function dictScreen() {
   const past = Object.keys(all).filter(d => d !== day).sort().reverse();
   const empty = !t && !all[day] && !hasKey() && !bankSet(1).length;
   const n = t?.words.length;
-  page(`<h1>Dictionary</h1>
-    <section class="hero" id="dh">${t ? `<p>আজকের নতুন শব্দ</p><p class="bignum">${n}<small> টা শব্দ${t.best != null ? ` · test ${t.best}%` : ''}</small></p><p>${t.best != null ? 'আজকের test শেষ। চাইলে আবার দিতে পারেন।' : t.read ? 'পড়া শেষ। এবার test দিয়ে দেখুন কতটা মনে আছে।' : 'আগে শব্দগুলো পড়ুন, তারপর এগুলোর উপর test দিন।'}</p>
+  page(`${band('c2', 'words', `<h1>Dictionary</h1><div id="dh">${t ? `<p>আজকের নতুন শব্দ</p><p class="bignum">${n}<small> টা শব্দ${t.best != null ? ` · test ${t.best}%` : ''}</small></p><p>${t.best != null ? 'আজকের test শেষ। চাইলে আবার দিতে পারেন।' : t.read ? 'পড়া শেষ। এবার test দিয়ে দেখুন কতটা মনে আছে।' : 'আগে শব্দগুলো পড়ুন, তারপর এগুলোর উপর test দিন।'}</p>
       ${t.read ? `<a class="btn light" href="#quiz/${day}">Test দিন</a> <a class="link inv" href="#study/${day}">আবার পড়ুন</a>` : `<a class="btn light" href="#study/${day}">পড়া শুরু করুন</a> <a class="link inv" href="#quiz/${day}">সরাসরি test</a>`}`
       : empty ? '<h2>Built-in শব্দ শেষ</h2><p>নতুন শব্দ পেতে Settings-এ API key দিন। এতদিনের শব্দগুলো revision আর test দিতে থাকুন।</p><a class="btn light" href="#settings">Settings</a>'
-        : '<p>আজকের নতুন শব্দ</p><h2>আপনার routine অনুযায়ী শব্দ তৈরি হচ্ছে…</h2>'}</section>
+        : '<p>আজকের নতুন শব্দ</p><h2>আপনার routine অনুযায়ী শব্দ তৈরি হচ্ছে…</h2>'}</div>`)}
     <div class="list dlinks"><a class="row" href="#review"><span>Revision<small>আগে শেখা শব্দ ঝালাই</small></span><b>${reviewDone() ? 'শেষ' : Math.min(due, REVIEW_GOAL - reviewedToday()) + ' বাকি'}</b></a>
       ${past.length ? '<a class="row" href="#quiz/week"><span>সাপ্তাহিক test<small>গত ৭ দিনের শব্দ থেকে</small></span><b aria-hidden="true">→</b></a>' : ''}</div>
     ${past.length ? `<h2>আগের দিনগুলো</h2><div class="list">${past.slice(0, 7).map(d => `<a class="row" href="#study/${d}"><span>${niceDay(d)}<small>${all[d].words.length}টা শব্দ</small></span><b>${all[d].best != null ? all[d].best + '%' : 'Test বাকি'}</b></a>`).join('')}</div>` : ''}
@@ -262,7 +261,8 @@ function runQuiz(words, arg) {
     addVocab(words, addDays(dayKey(), 1));
     const due = new Set(dueVocab().map(x => x.w));
     for (const x of words) if (wrong.has(x.w)) gradeVocab(x.w, false); else if (due.has(x.w) && arg) gradeVocab(x.w, true);
-    page(`<h1>Test শেষ</h1><section class="hero"><p>${qs.length}টা প্রশ্নের মধ্যে ${right}টা ঠিক</p><p class="bignum">${pct}<small>%</small></p><p>${!bad.length ? 'দারুণ! সব শব্দ মনে আছে।' : `${bad.length}টা শব্দ আরেকবার দেখুন। এগুলো কাল revision-এ আসবে।`}</p></section>
+    entering = true;
+    page(`${band('c2', 'words', `<h1>Test শেষ</h1><p>${qs.length}টা প্রশ্নের মধ্যে ${right}টা ঠিক</p><p class="bignum">${pct}<small>%</small></p><p>${!bad.length ? 'দারুণ! সব শব্দ মনে আছে।' : `${bad.length}টা শব্দ আরেকবার দেখুন। এগুলো কাল revision-এ আসবে।`}</p>${ring(pct / 100)}`)}
       ${bad.length ? `<h2>যেগুলো ভুল হয়েছে</h2><div class="list">${bad.map(x => `<div class="row"><span lang="en">${esc(x.w)}<small>${esc(x.ex)}</small></span><b>${esc(x.bn)}</b></div>`).join('')}</div>` : ''}
       <p></p>${bad.length ? '<button class="btn" id="again">ভুলগুলো আবার দিন</button> ' : ''}${LS.get('plan', null) ? `<a class="btn ${bad.length ? 'ghost' : ''}" href="#prep">আজকের routine</a> ` : ''}<a class="btn ghost" href="#words">Dictionary</a>`);
     if (bad.length) $('#again').onclick = () => runQuiz(bad, null);
@@ -277,8 +277,8 @@ const reviewDone = () => !dueVocab().length || reviewedToday() >= REVIEW_GOAL;
 
 function reviewScreen(more) {
   const due = dueVocab().sort((a, b) => a.box - b.box || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)), c = due[0], n = reviewedToday();   // least known first
-  if (c && n >= REVIEW_GOAL && more !== 'more') return page(`<h1>Revision</h1><div class="okbox">আজকের ${REVIEW_GOAL}টা শব্দের revision শেষ।</div><p>আরও ${due.length}টা বাকি আছে। সময় থাকলে করুন, না হলে কাল আসবে।</p><a class="btn" href="#words">Dictionary</a> <a class="btn ghost" href="#review/more">আরও করুন</a>`);
-  if (!c) return page('<h1>Revision</h1><div class="okbox">আজকের revision শেষ।</div><a class="btn" href="#words">Dictionary</a>');
+  if (c && n >= REVIEW_GOAL && more !== 'more') return page(`${band('c2', 'words', '<h1>Revision</h1>')}<div class="okbox">আজকের ${REVIEW_GOAL}টা শব্দের revision শেষ।</div><p>আরও ${due.length}টা বাকি আছে। সময় থাকলে করুন, না হলে কাল আসবে।</p><a class="btn" href="#words">Dictionary</a> <a class="btn ghost" href="#review/more">আরও করুন</a>`);
+  if (!c) return page(`${band('c2', 'words', '<h1>Revision</h1><p>মনে রাখার সবচেয়ে সহজ উপায় বারবার দেখা।</p>')}<div class="okbox">আজকের revision শেষ।</div><a class="btn" href="#words">Dictionary</a>`);
   page(`<h1>Revision</h1><p class="muted">আজ বাকি ${n < REVIEW_GOAL ? Math.min(due.length, REVIEW_GOAL - n) : due.length}</p>
     <section class="card flash"><p class="bigword" lang="en">${esc(c.w)}</p><button class="icon" id="hear" aria-label="Hear the word">${ICON.sound}</button><div id="back" hidden><p class="bn">${esc(c.bn)}</p><p lang="en">${esc(c.ex)}</p></div><div id="acts"><button class="btn" id="show">Show meaning</button></div></section>`);
   $('#hear').onclick = () => browserSay(c.w).catch(() => { });

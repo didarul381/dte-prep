@@ -5,7 +5,7 @@ const ICON = {
   words: svg('<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h4"/>'), progress: svg('<path d="M4 19h16M6 15l4-5 4 3 5-7"/>'),
   settings: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   sound: svg('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 010 6"/>'), mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'),
-  flame: svg('<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1-3 0-6 2-9.5z"/>'), guide: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17v.01"/>'),
+  pen: svg('<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>'), flame: svg('<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1-3 0-6 2-9.5z"/>'), guide: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17v.01"/>'),
   check: svg('<path d="M5 13l4 4L19 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
 const LOGO = '<svg viewBox="0 0 96 96" width="26" height="26" aria-hidden="true"><rect x="8" y="58" width="20" height="30" rx="4"/><rect x="38" y="36" width="20" height="52" rx="4"/><rect x="68" y="10" width="20" height="78" rx="4"/></svg>';
@@ -18,6 +18,12 @@ const HERO_ART = `<svg class="art" viewBox="0 0 220 170" aria-hidden="true"><cir
 const TABS = [['home', 'Home'], ['prep', 'Preparation'], ['practice', 'Practice'], ['words', 'Dictionary'], ['progress', 'Progress'], ['settings', 'Settings']];
 const TAB_OF = { lesson: 'prep', study: 'words', quiz: 'words', review: 'words' };   // screens inside a tab
 const SKILL_NAMES = ['reading', 'listening', 'writing', 'speaking'];
+// Every screen opens with a coloured band; every skill has its own colour and icon.
+const band = (tone, icon, body) => `<section class="hero band ${tone}"><i class="mark">${ICON[icon]}</i>${body}</section>`;
+const SKILL_LOOK = { reading: ['c1', 'words'], listening: ['c3', 'sound'], writing: ['c2', 'pen'], speaking: ['c4', 'mic'] };
+const chip = ([tone, icon]) => `<i class="chip ${tone}">${ICON[icon]}</i>`;
+const ring = f => `<svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="50"/><circle class="val" cx="60" cy="60" r="50" pathLength="100" style="stroke-dashoffset:${100 - Math.round(clamp(f, 0, 1) * 100)}"/></svg>`;
+const LOADER = `<div class="load">${LOGO}</div>`;
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const niceDay = d => new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 let entering = true;                   // animate only when a screen opens, not when it redraws
@@ -80,8 +86,8 @@ const SCREEN = {
   practice() {
     const last = LS.get('hist', []);
     const best = k => { const h = last.filter(x => x.sec?.[k] != null).at(-1); return h ? h.sec[k] : '–'; };
-    page(`<h1>Practice</h1><p class="muted">যেকোনো একটা section আলাদা করে practice করুন। ডানে আপনার শেষ score।</p>
-      ${SKILL_NAMES.map(sk => `<h2>${cap(sk)}</h2><div class="list">${Object.entries(SECS).filter(([, v]) => v.skill === sk).map(([k, v]) => `<button class="row" data-prac="${k}"><span>${v.n}<small>${v.time}</small></span><b>${best(k)}</b></button>`).join('')}</div>`).join('')}
+    page(`${band('c3', 'mic', '<h1>Practice</h1><p>যেকোনো একটা section আলাদা করে practice করুন। ডানে আপনার শেষ score।</p>')}
+      ${SKILL_NAMES.map(sk => `<h2 class="sk">${chip(SKILL_LOOK[sk])}${cap(sk)}</h2><div class="list">${Object.entries(SECS).filter(([, v]) => v.skill === sk).map(([k, v]) => `<button class="row" data-prac="${k}"><span>${v.n}<small>${v.time}</small></span><b>${best(k)}</b></button>`).join('')}</div>`).join('')}
       <h2>Built-in test</h2><p class="muted">API key ছাড়াই চলে। প্রশ্ন সবসময় একই থাকে।</p><button class="btn ghost" id="sample">Start built-in test</button>`);
     wirePractice();
     $('#sample').onclick = () => { if (!LS.get('current', null) || confirm('একটা test চলছে। সেটা বাদ দিয়ে নতুন শুরু করবেন?')) startAttempt(SAMPLE, null); };
@@ -94,7 +100,8 @@ const SCREEN = {
 
   progress() {
     const hist = LS.get('hist', []), full = hist.filter(h => h.mode === 'full' && h.overall != null);
-    page(`<h1>Progress</h1>${full.length ? chart(full) : '<p class="muted">Writing ও speaking সহ একটা full test শেষ হলে এখানে graph দেখা যাবে।</p>'}
+    const lastFull = full.at(-1), best = Math.max(...full.map(h => h.overall));
+    page(`${band('c5', 'progress', `<h1>Progress</h1>${lastFull ? `<p class="bignum">${lastFull.overall}<small> / 160 শেষ full test-এ</small></p><p>সেরা score ${best} · target ${settings().target}</p>` : '<p>Writing ও speaking সহ একটা full test শেষ হলে এখানে আপনার score-এর graph দেখা যাবে।</p>'}`)}${full.length ? chart(full) : ''}
       <h2>All attempts</h2>${hist.length ? `<div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>R</th><th>L</th><th>W</th><th>S</th><th>Score</th></tr></thead><tbody>${[...hist].reverse().map(h => `<tr data-id="${h.id}" tabindex="0"><td>${niceDay(h.day)}</td><td>${h.mode === 'full' ? 'Full test' : SECS[h.only].n}</td>${SKILL_NAMES.map(k => `<td>${h.sub[k] ?? '–'}</td>`).join('')}<td><b>${h.mode === 'full' ? h.overall ?? '–' : h.sec[h.only] ?? '–'}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">এখনো কোনো test দেননি।</p>'}`);
     $$('tr[data-id]').forEach(r => { r.onclick = () => { location.hash = '#result/' + r.dataset.id; }; r.onkeydown = e => { if (e.key === 'Enter') r.click(); }; });
     wireChart(full);
@@ -103,7 +110,7 @@ const SCREEN = {
   settings() {
     const s = settings();
     const field = (k, label, type = 'text', hint = '') => `<label class="field"><span>${label}</span><input name="${k}" type="${type}" value="${esc(s[k])}" autocomplete="off" spellcheck="false">${hint ? `<small>${hint}</small>` : ''}</label>`;
-    page(`<h1>Settings</h1><form id="sf">
+    page(`${band('c6', 'settings', '<h1>Settings</h1><p>API key, target আর exam date এখানে দিন।</p>')}<form id="sf" class="card">
       ${field('key', 'OpenAI API key', 'password', 'শুধু এই browser-এ জমা থাকে, আর শুধু OpenAI-তে পাঠানো হয়। অন্যের phone বা PC-তে দেবেন না।')}
       ${field('target', 'Target score (10–160)', 'number')}
       ${field('exam', 'Exam date', 'date')}
@@ -112,8 +119,8 @@ const SCREEN = {
       <label class="field"><span>Reasoning effort</span><select name="effort">${['none', 'low', 'medium', 'high'].map(e => `<option ${s.effort === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
       ${field('ttsModel', 'Voice model')}${field('sttModel', 'Transcription model')}</details>
       <button class="btn">Save</button> <button type="button" class="btn ghost" id="tk">Test key</button><p id="sm" role="status"></p></form>
-      <h2>Backup</h2><p class="muted">সব data এই browser-এই থাকে। Browser data মুছলে সব চলে যাবে, তাই মাঝে মাঝে backup নিন। Phone থেকে PC-তে নিতেও এটা ব্যবহার করুন। Backup-এ API key ও recording থাকে না।</p>
-      <button class="btn ghost" id="ex">Download backup</button> <label class="btn ghost">Restore backup<input type="file" id="im" accept=".json" hidden></label>`);
+      <h2>Backup</h2><div class="card"><p class="muted">সব data এই browser-এই থাকে। Browser data মুছলে সব চলে যাবে, তাই মাঝে মাঝে backup নিন। Phone থেকে PC-তে নিতেও এটা ব্যবহার করুন। Backup-এ API key ও recording থাকে না।</p>
+      <button class="btn ghost" id="ex">Download backup</button> <label class="btn ghost">Restore backup<input type="file" id="im" accept=".json" hidden></label></div>`);
     const save = () => {
       const f = Object.fromEntries(new FormData($('#sf')));
       f.key = f.key.trim(); f.target = clamp(+f.target || 120, 10, 160);
@@ -142,12 +149,11 @@ const SCREEN = {
 
   guide() {
     const fact = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-    page(`<h1>Duolingo English Test কী?</h1>
-      <p>DET হলো ইংরেজি দক্ষতার একটি অনলাইন পরীক্ষা, IELTS বা TOEFL-এর একটি বিকল্প। বিদেশে পড়তে আবেদনের সময় অনেক বিশ্ববিদ্যালয় এটি নেয়। ঘরে বসে নিজের computer-এ দেওয়া যায়।</p>
+    page(`${band('c4', 'guide', `<h1>Duolingo English Test কী?</h1><p>DET হলো ইংরেজি দক্ষতার একটি অনলাইন পরীক্ষা, IELTS বা TOEFL-এর একটি বিকল্প। বিদেশে পড়তে আবেদনের সময় অনেক বিশ্ববিদ্যালয় এটি নেয়। ঘরে বসে নিজের computer-এ দেওয়া যায়।</p>`)}
       <h2>এক নজরে</h2><div class="list">${fact('সময়', 'প্রায় ১ ঘণ্টা')}${fact('Score', '১০–১৬০')}${fact('ফি', 'প্রায় $70')}${fact('Result', 'সাধারণত ২ দিনে')}${fact('মেয়াদ', '২ বছর')}</div>
       <p class="muted small">ফি আর নিয়ম বদলাতে পারে। Registration-এর আগে <a href="https://englishtest.duolingo.com/" target="_blank" rel="noopener">official site</a> দেখে নিন।</p>
       <h2>৪টি module, ১৩ ধরনের প্রশ্ন</h2><p class="muted">আলাদা ৪টি পরীক্ষা নয়, সব একসাথেই আসে। কিছু প্রশ্ন আপনার উত্তর অনুযায়ী সহজ বা কঠিন হয়।</p>
-      ${SKILL_NAMES.map(sk => { const t = Object.entries(SECS).filter(([, v]) => v.skill === sk); return `<details class="sec"><summary><span>${cap(sk)}</span><small class="muted">${t.length} ধরনের প্রশ্ন</small></summary>${t.map(([k, v]) => `<div class="rev"><p><b>${v.n}</b> <span class="muted small">${v.time}</span></p><p class="bn">${v.help}</p><button class="link" data-prac="${k}">Practice করুন</button></div>`).join('')}</details>`; }).join('')}
+      ${SKILL_NAMES.map(sk => { const t = Object.entries(SECS).filter(([, v]) => v.skill === sk); return `<details class="sec"><summary>${chip(SKILL_LOOK[sk])}<span class="grow">${cap(sk)}</span><small class="muted">${t.length} ধরনের প্রশ্ন</small></summary>${t.map(([k, v]) => `<div class="rev"><p><b>${v.n}</b> <span class="muted small">${v.time}</span></p><p class="bn">${v.help}</p><button class="link" data-prac="${k}">Practice করুন</button></div>`).join('')}</details>`; }).join('')}
       <h2>Score কীভাবে হয়</h2><p>চারটি দক্ষতার score-এর গড়ই overall score। যেমন Reading 120, Listening 115, Writing 105, Speaking 100 হলে overall 110।</p>
       <div class="list">${fact('B1', '60–95')}${fact('B2', '100–125')}${fact('C1', '130–150')}${fact('C2', '155–160')}</div>
       <p class="muted small">Level-গুলো এই app-এর আনুমানিক হিসাব। কত score লাগবে তা বিশ্ববিদ্যালয়ের website-এ দেখুন।</p>
@@ -211,7 +217,7 @@ async function launch(only) {
   if (!only && !hasKey()) return startAttempt(SAMPLE, null);
   if (only && !hasKey()) return startAttempt({ ...SAMPLE, photos: pickPhotos(4) }, only);
   unlockAudio();
-  page('<div class="wait"><div class="spin"></div><h1>নতুন প্রশ্ন তৈরি হচ্ছে</h1><p id="wp" class="muted">১ মিনিটের মতো লাগতে পারে।</p></div>');
+  page('<div class="wait">' + LOADER + '<h1>নতুন প্রশ্ন তৈরি হচ্ছে</h1><p id="wp" class="muted">১ মিনিটের মতো লাগতে পারে।</p></div>');
   const waiting = $('.wait');
   try {
     const t = await generateTest(only, (d, n) => { const w = $('#wp'); if (w && n) w.textContent = `${d} / ${n} অংশ তৈরি`; });
@@ -227,7 +233,7 @@ async function launch(only) {
 async function markAndShow(att) {
   if (hasKey()) {
     history.replaceState(null, '', '#marking');
-    page('<div class="wait"><div class="spin"></div><h1>খাতা দেখা হচ্ছে</h1><p id="mp" class="muted">Speaking ও writing-এ নম্বর দেওয়া হচ্ছে।</p></div>');
+    page('<div class="wait">' + LOADER + '<h1>খাতা দেখা হচ্ছে</h1><p id="mp" class="muted">Speaking ও writing-এ নম্বর দেওয়া হচ্ছে।</p></div>');
     const w = $('.wait');
     await gradeAttempt(att, (d, n) => { const p = $('#mp'); if (p && n) p.textContent = `${d} / ${n}`; });
     if (!w.isConnected) return;
@@ -237,7 +243,7 @@ async function markAndShow(att) {
 }
 
 // ---------- Result ----------
-const skillBars = sub => `<div class="bars">${SKILL_NAMES.map(k => `<div class="bar"><span>${cap(k)}</span><i><u style="width:${sub[k] == null ? 0 : (sub[k] - 10) / 1.5}%"></u></i><b>${sub[k] ?? '—'}</b></div>`).join('')}</div>`;
+const skillBars = sub => `<div class="bars">${SKILL_NAMES.map(k => `<div class="bar ${SKILL_LOOK[k][0]}"><span>${cap(k)}</span><i><u style="width:${sub[k] == null ? 0 : (sub[k] - 10) / 1.5}%"></u></i><b>${sub[k] ?? '—'}</b></div>`).join('')}</div>`;
 
 function showResult(att) {
   const r = att.res, full = !att.only, target = settings().target;
@@ -245,8 +251,9 @@ function showResult(att) {
   const main = full ? r.overall : r.sec[att.only] ?? null;
   const groups = {};
   for (const [id, a] of Object.entries(att.ans)) (groups[a.t === 'sum' ? 'il' : a.t] ||= []).push([id, a]);
-  page(`<p class="muted">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p>
-    <section class="hero"><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}</section>
+  const look = full ? ['c1', 'practice'] : SKILL_LOOK[SECS[att.only].skill];
+  entering = true;
+  page(`${band(look[0], look[1], `<p class="over">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}${main ? ring((main - 10) / 150) : ''}`)}
     ${pending ? `<div class="warn">${pending}টা writing/speaking উত্তরে এখনো নম্বর হয়নি।${att.error ? '<br>' + esc(att.error) : ''}<br>${hasKey() ? '<button class="btn" id="mark">Mark now</button>' : '<a href="#settings">API key দিন</a>, তারপর এই result আবার খুলুন।'}</div>` : att.error ? `<div class="warn">কিছু ব্যাখ্যা তৈরি হয়নি: ${esc(att.error)} <button class="link" id="mark">আবার চেষ্টা করুন</button></div>` : ''}
     ${full ? skillBars(r.sub) : ''}
     <h2>উত্তর দেখুন</h2><p class="muted small">এটা practice-এর আনুমানিক score, Duolingo-র official score নয়।</p>

@@ -316,7 +316,7 @@ function arm(st, collect, { manual = false } = {}) {
 function intro(st) {
   const s = SECS[st.sec], speak = s.skill === 'speaking';
   $('#app').innerHTML = `<div class="test"><header class="tbar"><div class="clock">${s.time}</div><div></div><button class="icon" id="exit" aria-label="Leave test">${ICON.x}</button></header>
-    <main class="tbody center"><p class="muted">${st.set != null ? `Set ${st.set + 1} · ` : ''}${s.skill[0].toUpperCase() + s.skill.slice(1)}</p><h1>${s.n}</h1><p>${s.help}</p><div id="msg"></div></main>
+    <main class="tbody center introcard">${chip(SKILL_LOOK[s.skill])}<p class="muted">${st.set != null ? `Set ${st.set + 1} · ` : ''}${s.skill[0].toUpperCase() + s.skill.slice(1)}</p><h1>${s.n}</h1><p>${s.help}</p><div id="msg"></div></main>
     <footer class="tfoot">${contBtn('Start')}</footer></div>`;
   $('#exit').onclick = askExit;
   const start = () => { run.att.intro = st.sec + (st.set ?? ''); go(); };
