@@ -7,6 +7,7 @@ const ICON = {
   sound: svg('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 010 6"/>'), mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'),
   clock: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>'), quiet: svg('<path d="M4 11l8-7 8 7v9H4z"/><path d="M9.5 14.5h5"/>'),
   nophone: svg('<path d="M5 15v-3a7 7 0 0114 0v3"/><rect x="3.5" y="14" width="4" height="6" rx="1.5"/><rect x="16.5" y="14" width="4" height="6" rx="1.5"/><path d="M4 4l16 16"/>'),
+  part: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/>'),
   pen: svg('<path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13.5 6.5l4 4"/>'), flame: svg('<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1-3 0-6 2-9.5z"/>'), guide: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17v.01"/>'),
   check: svg('<path d="M5 13l4 4L19 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
@@ -257,13 +258,16 @@ function showResult(att) {
   for (const [id, a] of Object.entries(att.ans)) (groups[a.t === 'sum' ? 'il' : a.t] ||= []).push([id, a]);
   const look = full ? ['c1', 'practice'] : SKILL_LOOK[SECS[att.only].skill];
   entering = true;
-  page(`${band(look[0], look[1], `<p class="over">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}${att.only === 'rs' ? `<p><b>${groups.rs.length}টা শব্দের মধ্যে ${groups.rs.filter(([, a]) => a.s).length}টা ঠিক</b></p>` : ''}${main ? ring((main - 10) / 150) : ''}`)}
+  page(`${band(look[0], look[1], `<p class="over">${niceDay(att.day)} · ${full ? 'Full test' : SECS[att.only].n}</p><p>${full ? 'Estimated overall score' : 'Estimated score'}</p><p class="bignum">${main ?? '—'}<small> / 160${main ? ' · ' + cefr(main) : ''}</small></p>${full && main ? `<p>${main >= target ? 'Target ছুঁয়েছেন!' : `Target থেকে ${target - main} point দূরে।`}</p>` : ''}${att.only && countLine(att.only, groups[att.only] || []) ? `<p><b>${countLine(att.only, groups[att.only])}</b></p>` : ''}${main ? ring((main - 10) / 150) : ''}`)}
     ${pending ? `<div class="warn">${pending}টা writing/speaking উত্তরে এখনো নম্বর হয়নি।${att.error ? '<br>' + esc(att.error) : ''}<br>${hasKey() ? '<button class="btn" id="mark">Mark now</button>' : '<a href="#settings">API key দিন</a>, তারপর এই result আবার খুলুন।'}</div>` : att.error ? `<div class="warn">কিছু ব্যাখ্যা তৈরি হয়নি: ${esc(att.error)} <button class="link" id="mark">আবার চেষ্টা করুন</button></div>` : ''}
     ${full ? skillBars(r.sub) : ''}
     ${att.only === 'rs' ? '<p class="muted small">Yes/No প্রশ্নে আন্দাজ করলেও প্রায় অর্ধেক ঠিক হয়। তাই অর্ধেক ঠিক হলে score কম আসে, তার বেশি ঠিক হলে দ্রুত বাড়ে।</p>' : ''}<h2>উত্তর দেখুন</h2><p class="muted small">এটা practice-এর আনুমানিক score, Duolingo-র official score নয়।</p>
-    ${Object.keys(SECS).filter(k => groups[k]).map(k => `<details class="sec" ${full ? '' : 'open'}><summary><span>${SECS[k].n}</span><b>${r.sec[k] ?? '—'}</b></summary>${k === 'rs' ? '<div id="rsw"></div>' : groups[k].map(([id, a]) => reviewItem(id, a, att)).join('')}</details>`).join('')}
+    ${Object.keys(SECS).filter(k => groups[k]).map(k => `<details class="sec" ${full ? '' : 'open'}><summary><span>${SECS[k].n}</span><b>${r.sec[k] ?? '—'}</b></summary>${reviewSection(k, groups[k], att)}</details>`).join('')}
+    ${att.only ? `<div class="nextup"><button class="btn ghost" data-prac="${att.only}">আবার practice করুন</button> <a class="btn ghost" href="#lesson/${att.only}">কৌশল দেখুন</a></div>` : ''}
     ${LS.get('plan', null) ? '<a class="btn" href="#prep">আজকের routine</a> <a class="btn ghost" href="#home">Home</a>' : '<a class="btn" href="#home">Home</a>'}`);
   if (groups.rs) wireWords(groups.rs, att);
+  $$('.rev [data-hear]').forEach(b => b.onclick = () => browserSay(b.dataset.hear).catch(() => { }));
+  wirePractice();
   if ($('#mark')) $('#mark').onclick = () => markAndShow(att);
   $$('[data-clip]').forEach(b => b.onclick = async () => {
     const blob = await DB.get(b.dataset.clip);
@@ -271,63 +275,6 @@ function showResult(att) {
     const a = document.createElement('audio'); a.controls = true; a.src = URL.createObjectURL(blob); b.replaceWith(a); a.play().catch(() => { });
   });
   $$('[data-say]').forEach(b => b.onclick = () => { const a = att.ans[b.dataset.say]; say(att.testId, a.say, a.voice).catch(() => { }); });
-}
-
-// Read and Select: mistakes first; an invented word is shown next to the real word it looks like.
-function reviewWords(list, att) {
-  const known = { ...builtInWords(), ...att.res.words };
-  const row = ([, a]) => {
-    const i = known[a.w] || {}, hear = w => `<button class="icon" data-hear="${esc(w)}" aria-label="Hear ${esc(w)}">${ICON.sound}</button>`;
-    return `<div class="wrow"><div class="wmain"><b lang="en">${esc(a.w)}</b> <span class="tag ${a.real ? 'good' : 'mid'}">${a.real ? 'আসল শব্দ' : 'বানানো শব্দ'}</span>
-      ${a.s ? '' : `<small>${a.v == null ? 'সময়ের মধ্যে উত্তর দেননি' : `আপনি বলেছেন ${a.v ? 'Yes (আসল)' : 'No (বানানো)'}`}</small>`}
-      ${a.real && i.bn ? `<p class="bn">${esc(i.bn)}</p>` : ''}</div>
-      ${a.real ? hear(a.w) : i.like ? `<div class="wlike"><small>কাছাকাছি আসল শব্দ</small><b lang="en">${esc(i.like)}</b><p class="bn">${esc(i.bn)}</p></div>${hear(i.like)}` : ''}</div>`;
-  };
-  const bad = list.filter(([, a]) => !a.s), good = list.filter(([, a]) => a.s);
-  return `${bad.length ? `<h3 class="wh bad">${ICON.x} ভুল হয়েছে ${bad.length}টা</h3>${bad.map(row).join('')}` : ''}${good.length ? `<h3 class="wh good">${ICON.check} ঠিক হয়েছে ${good.length}টা</h3>${good.map(row).join('')}` : ''}<p class="muted small" id="wnote" role="status"></p>`;
-}
-// Meanings and look-alikes come from the AI once per result and are kept with it.
-async function wireWords(list, att) {
-  const box = $('#rsw');
-  if (!box) return;
-  const draw = () => { box.innerHTML = reviewWords(list, att); $$('#rsw [data-hear]').forEach(b => b.onclick = () => browserSay(b.dataset.hear).catch(() => { })); };
-  draw();
-  const known = { ...builtInWords(), ...att.res.words }, ask = list.map(([, a]) => a).filter(a => !known[a.w]);
-  if (!ask.length) return;
-  if (!hasKey()) { $('#wnote').textContent = 'Settings-এ API key দিলে সব শব্দের অর্থ আর কাছাকাছি আসল শব্দ দেখা যাবে।'; return; }
-  const load = async () => {
-    $('#wnote').textContent = 'শব্দের অর্থ আনা হচ্ছে…';
-    try {
-      const got = await explainWords(ask);
-      att.res.words = { ...att.res.words, ...Object.fromEntries(ask.map(a => [a.w, {}])), ...got };   // a word without a usable answer is not asked again
-      await DB.set('att:' + att.id, att);
-      addVocab(list.filter(([, a]) => a.real && !a.s && got[a.w]).map(([, a]) => ({ w: a.w, bn: got[a.w].bn, ex: got[a.w].ex })));
-      if (box.isConnected) draw();
-    } catch (e) {
-      if (!box.isConnected) return;
-      $('#wnote').innerHTML = `শব্দের অর্থ আনা যায়নি: ${esc(e.message)} <button class="link" id="wre">আবার চেষ্টা করুন</button>`;
-      $('#wre').onclick = load;
-    }
-  };
-  const sec = box.closest('details');
-  if (sec.open) load(); else sec.addEventListener('toggle', load, { once: true });   // in a full test, only when it is opened
-}
-
-function reviewItem(id, a, att) {
-  const sayBtn = a.say ? `<button class="link" data-say="${id}">${ICON.sound} শুনুন</button>` : '';
-  if (a.lc) return `<div class="rev">${sayBtn}${a.lc.map(x => `<p><b>${esc(x.q)}</b><br>${esc(x.v) || '<em>No answer</em>'} ${x.s01 >= 1 ? '<span class="tag good">Correct</span>' : `<span class="tag ${x.s01 > 0 ? 'mid' : 'bad'}">${x.s01 > 0 ? 'Partly correct' : 'Wrong'}</span><br><span class="muted">Answer: ${esc(bracket(x.s).word)}</span>`}</p>`).join('')}</div>`;
-  if (a.ex) {
-    const ok = a.s >= 0.99, x = att.res.expl[id];
-    return `<div class="rev"><p class="muted small">${esc(a.ex.q)}</p>${ok ? `<p><span class="tag good">Correct</span> ${esc(a.ex.correct)}</p>` : `<p><span class="tag ${a.s > 0.4 ? 'mid' : 'bad'}">${a.s > 0.05 ? Math.round(a.s * 100) + '%' : 'Wrong'}</span> ${esc(a.ex.yours) || '<em>No answer</em>'}</p><p><b>Answer:</b> ${esc(a.ex.correct)}</p>${x ? `<p class="bn">${esc(x)}</p>` : ''}`}${sayBtn}</div>`;
-  }
-  const o = att.res.open[id];
-  const mine = a.clips
-    ? a.q.map((q, i) => `<p class="muted small">${esc(q)}</p>${a.clips[i] ? `<button class="link" data-clip="${esc(a.clips[i].k)}">${ICON.sound} নিজের recording শুনুন</button>` : ''}<p>${esc(a.text?.[i]) || '<em>No answer</em>'}</p>`).join('')
-    : [].concat(a.v).map(v => `<p class="mine">${esc(v) || '<em>No answer</em>'}</p>`).join('');
-  return `<div class="rev">${a.photo ? `<img class="photo sm" src="img/${a.photo}.jpg" alt="">` : a.t === 'sum' ? '<p class="muted small">Summary</p>' : a.clips ? '' : `<p class="muted small">${esc(a.task)}</p>`}${mine}
-    ${o ? `<div class="fb"><p><b>${o.score}</b> / 160${a.wpm ? ` · ${a.wpm} words per minute` : ''}</p><div class="crit">${Object.entries(o.criteria).filter(([, v]) => Number.isFinite(+v)).map(([k, v]) => `<span>${esc(cap(k))} <b>${Math.round(v)}</b></span>`).join('')}</div><p class="bn">${esc(o.feedback)}</p>
-    ${o.mistakes.length ? `<ul class="mist">${o.mistakes.map(m => `<li><del>${esc(m.wrong)}</del> → <ins>${esc(m.right)}</ins><br><span class="bn">${esc(m.why_bn)}</span></li>`).join('')}</ul>` : ''}
-    ${o.better ? `<details><summary>Improved answer</summary><p>${esc(o.better)}</p></details>` : ''}</div>` : '<p class="muted">এখনো নম্বর হয়নি।</p>'}</div>`;
 }
 
 // ---------- Progress chart: one line, overall score per full test ----------

@@ -138,14 +138,14 @@ function record(st, v) {
     const toks = ctest(T.passages[st.i].text), gaps = toks.filter(x => x.m), vals = v || [];
     const ok = gaps.map((g, i) => (vals[i] || '').toLowerCase() === g.m);
     const bad = gaps.map((g, i) => ok[i] ? null : { y: g.p + (vals[i] || '…'), c: g.p + g.m }).filter(Boolean);
-    put(ok.filter(Boolean).length / gaps.length, L, { q: T.passages[st.i].title, yours: bad.map(x => x.y).join(', '), correct: bad.map(x => x.c).join(', ') }, { text: T.passages[st.i].text });
+    put(ok.filter(Boolean).length / gaps.length, L, { q: T.passages[st.i].title, yours: bad.map(x => x.y).join(', '), correct: bad.map(x => x.c).join(', ') }, { text: T.passages[st.i].text, vals });
   } else if (st.k === 'lt') {
     const it = T.dict[att.pick[st.id]], s = dictationScore(v || '', it.s);
     put(s, it.l, { q: 'Dictation', yours: v || '', correct: it.s }, { say: it.s, voice: ltVoice(att.pick[st.id]) }); adapt(it.l, s);
   } else if (st.k === 'cs') {
     const words = csWords(T.reading[st.i]), vals = v || [];
     const bad = words.map((w, i) => vals[i] === w ? null : { y: vals[i] || '…', c: w }).filter(Boolean);
-    put(1 - bad.length / words.length, L, { q: 'Complete the Sentences: ' + T.reading[st.i].part1, yours: bad.map(x => x.y).join(', '), correct: bad.map(x => x.c).join(', ') });
+    put(1 - bad.length / words.length, L, { q: 'Complete the Sentences: ' + T.reading[st.i].part1, yours: bad.map(x => x.y).join(', '), correct: bad.map(x => x.c).join(', ') }, { vals });
   } else if (st.k === 'cp' || st.k === 'idea' || st.k === 'title') {
     const r = T.reading[st.i], c = st.k === 'cp' ? r.bridge : r[st.k];
     const name = { cp: 'Complete the Passage', idea: 'Identify the Idea', title: 'Title the Passage' }[st.k];
