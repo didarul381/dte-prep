@@ -1,0 +1,11 @@
+# The app itself needs no build: the build only copies its public files to dist,
+# so server code and packages are never served as pages.
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+[build.environment]
+  NODE_VERSION = "22"

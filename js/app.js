@@ -121,8 +121,10 @@ const SCREEN = {
       <label class="field"><span>Reasoning effort</span><select name="effort">${['none', 'low', 'medium', 'high'].map(e => `<option ${s.effort === e ? 'selected' : ''}>${e}</option>`).join('')}</select></label>
       ${field('ttsModel', 'Voice model')}${field('sttModel', 'Transcription model')}</details>
       <button class="btn">Save</button> <button type="button" class="btn ghost" id="tk">Test key</button><p id="sm" role="status"></p></form>
+      ${reminderCard()}
       <h2>Backup</h2><div class="card"><p class="muted">সব data এই browser-এই থাকে। Browser data মুছলে সব চলে যাবে, তাই মাঝে মাঝে backup নিন। Phone থেকে PC-তে নিতেও এটা ব্যবহার করুন। Backup-এ API key ও recording থাকে না।</p>
       <button class="btn ghost" id="ex">Download backup</button> <label class="btn ghost">Restore backup<input type="file" id="im" accept=".json" hidden></label></div>`);
+    wireReminder();
     const save = () => {
       const f = Object.fromEntries(new FormData($('#sf')));
       f.key = f.key.trim(); f.target = clamp(+f.target || 120, 10, 160);
@@ -327,5 +329,5 @@ setTimeout(() => $('#splash')?.remove(), 1900);
 const opened = () => document.body.classList.remove('opening');   // later screens start without the opening delay
 setTimeout(opened, 2800);
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(pushSync).catch(() => { });
 render();

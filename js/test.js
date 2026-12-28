@@ -515,6 +515,7 @@ async function finish() {
   const { att } = run;
   att.done = true;
   await finalize(att);
+  practised();
   if (!att.only) LS.set('current', null);
   leaveTest();
   pruneAudio().catch(() => { });

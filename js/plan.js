@@ -112,7 +112,9 @@ function prepScreen(arg) {
     <h2>পুরো routine</h2><p class="muted small">যেকোনো দিনে চাপ দিয়ে দেখুন। আপনার score অনুযায়ী সামনের দিনগুলো বদলাতে পারে।</p>
     <div class="days">${days.map(d => `<button class="day ${d.st} ${d.i === ti ? 'now' : ''}" data-day="${d.i}" aria-label="Day ${d.i + 1}, ${DAY_ST[d.st]}${isMockDay(d.i, plan.days) ? ', mock test' : ''}">${d.i + 1}<small>${d.st === 'done' ? '✓' : d.st === 'miss' ? '✕' : isMockDay(d.i, plan.days) ? 'Mock' : '·'}</small></button>`).join('')}</div>
     <div id="dd" class="card dayinfo" aria-live="polite" hidden></div>
-    <p><a class="btn ghost" href="#prep/new">Plan বদলান</a></p>`);
+    ${reminderCard()}
+    <p></p><a class="btn ghost" href="#prep/new">Plan বদলান</a>`);
+  wireReminder();
   $$('[data-task]').forEach(b => b.onclick = () => openTask(b.dataset.task));
   $$('[data-day]').forEach(b => b.onclick = () => {
     const d = days[+b.dataset.day];

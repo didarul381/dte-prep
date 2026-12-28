@@ -257,6 +257,7 @@ function runQuiz(words, arg) {
   };
   const done = () => {
     const pct = Math.round(right / qs.length * 100), bad = [...wrong.values()], all = dictAll();
+    practised();
     if (all[arg]) { all[arg].read = true; all[arg].best = Math.max(all[arg].best ?? 0, pct); LS.set('dict', all); }
     addVocab(words, addDays(dayKey(), 1));
     const due = new Set(dueVocab().map(x => x.w));
