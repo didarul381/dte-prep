@@ -173,11 +173,12 @@ function lessonScreen(k) {
   wirePractice();
 }
 
-// One line about the plan, for Home and for the AI tutor.
-function planRow() {
+// The plan in short, for Home and for the AI tutor.
+function planInfo() {
   const v = planView();
-  const [a, b] = !v ? ['Preparation plan বানান', '15 বা 30 দিনের প্রতিদিনের routine'] : v.over ? ['Preparation plan শেষ', 'ফলাফল দেখুন'] : [`Preparation: Day ${v.ti + 1} / ${v.plan.days}`, `আজ ${v.today.tasks.length}টার মধ্যে ${v.today.done}টা কাজ শেষ`];
-  return `<a class="row solo" href="#prep"><span>${a}<small>${b}</small></span><b aria-hidden="true">→</b></a>`;
+  if (!v) return { title: 'Preparation plan বানান', note: '15 বা 30 দিনের প্রতিদিনের routine' };
+  if (v.over) return { title: 'Preparation plan শেষ', note: 'ফলাফল দেখুন' };
+  return { title: `Preparation: Day ${v.ti + 1} / ${v.plan.days}`, note: `আজ ${v.today.tasks.length}টার মধ্যে ${v.today.done}টা কাজ শেষ`, part: v.today.done / v.today.tasks.length };
 }
 function planForAI() {
   const v = planView();

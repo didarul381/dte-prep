@@ -5,19 +5,40 @@ const ICON = {
   words: svg('<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M9 9h6M9 13h4"/>'), progress: svg('<path d="M4 19h16M6 15l4-5 4 3 5-7"/>'),
   settings: svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
   sound: svg('<path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.5 9a4 4 0 010 6"/>'), mic: svg('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>'),
+  flame: svg('<path d="M12 3c1 4 6 6 6 11a6 6 0 01-12 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 1-3 0-6 2-9.5z"/>'), guide: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.7-2.5 2-2.5 4M12 17v.01"/>'),
   check: svg('<path d="M5 13l4 4L19 7"/>'), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };
+const LOGO = '<svg viewBox="0 0 96 96" width="26" height="26" aria-hidden="true"><rect x="8" y="58" width="20" height="30" rx="4"/><rect x="38" y="36" width="20" height="52" rx="4"/><rect x="68" y="10" width="20" height="78" rx="4"/></svg>';
+// Steps rising to a flag: the learner's way to the target score.
+const HERO_ART = `<svg class="art" viewBox="0 0 220 170" aria-hidden="true"><circle class="sun" cx="150" cy="62" r="56"/>
+  <g class="steps"><path d="M14 170v-30a7 7 0 017-7h30a7 7 0 017 7v30z"/><path d="M64 170v-54a7 7 0 017-7h30a7 7 0 017 7v54z"/><path d="M114 170V92a7 7 0 017-7h30a7 7 0 017 7v78z"/><path class="top" d="M164 170V66a7 7 0 017-7h30a7 7 0 017 7v104z"/></g>
+  <path class="way" d="M36 120C60 112 66 98 86 96s28-22 50-26 26-18 40-24"/>
+  <path class="pole" d="M186 59V14"/><path class="flag" d="M186 14c10-5 17 5 28 0v18c-11 5-18-5-28 0z"/>
+  <g class="float"><rect x="18" y="58" width="42" height="32" rx="10"/><path d="M30 88l-2 11 12-11z"/><text x="39" y="80" text-anchor="middle">Aa</text></g></svg>`;
 const TABS = [['home', 'Home'], ['prep', 'Preparation'], ['practice', 'Practice'], ['words', 'Dictionary'], ['progress', 'Progress'], ['settings', 'Settings']];
 const TAB_OF = { lesson: 'prep', study: 'words', quiz: 'words', review: 'words' };   // screens inside a tab
 const SKILL_NAMES = ['reading', 'listening', 'writing', 'speaking'];
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const niceDay = d => new Date(d + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-const page = html => { $('#app').innerHTML = `<div class="page">${html}</div>`; window.scrollTo(0, 0); };
+let entering = true;                   // animate only when a screen opens, not when it redraws
+const page = html => {
+  $('#app').innerHTML = `<div class="page ${entering ? 'enter' : ''}">${html}</div>`; window.scrollTo(0, 0);
+  if (entering) $$('[data-n]').forEach(countUp);
+  entering = false;
+};
+function countUp(el) {
+  const to = +el.textContent, wait = document.body.classList.contains('opening') ? 1100 : 150;
+  if (!to || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const t0 = performance.now() + wait;
+  const step = now => { const f = clamp((now - t0) / 800, 0, 1); el.textContent = Math.round(to * (1 - (1 - f) ** 3)); if (f < 1 && el.isConnected) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
 
 function render() {
   const [name, arg] = location.hash.slice(1).split('/');
   if (name === 'test') { if (!run) location.replace('#home'); return; }
   leaveTest();
+  entering = true;
   $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.hash === '#' + (TAB_OF[name] || name || 'home')));
   (SCREEN[name] || SCREEN.home)(arg);
 }
@@ -36,14 +57,20 @@ const SCREEN = {
       : today ? `<h1>আজকের test শেষ</h1><p class="bignum">${today.overall ?? '—'}<small> / 160</small></p><a class="btn light" href="#result/${today.id}">Result দেখুন</a> <button class="link inv" id="start">আরেকটা test দিন</button>`
         : `<h1>আজকের full test</h1><p>১৩ ধরনের প্রশ্ন, প্রায় ১ ঘণ্টা। শান্ত জায়গায় বসুন, headphone ছাড়া দিন।</p><button class="btn light" id="start">Start test</button>`;
     const weak = last && Object.entries(last.sec).sort((a, b) => a[1] - b[1]).slice(0, 2);
-    page(`${!s.key ? '<a class="warn block" href="#settings"><b>API key দেওয়া নেই।</b> এখন শুধু built-in test চলবে, আর writing ও speaking-এর নম্বর হবে না। Settings-এ key দিন।</a>' : ''}
-      <section class="hero">${card}</section>
-      <div class="tiles"><div><b>${streak()}</b><span>day streak</span></div><div><b>${s.target}</b><span>target score</span></div><div><b>${days == null ? '—' : Math.max(0, days)}</b><span>${days == null ? '<a href="#settings">exam date দিন</a>' : 'days to exam'}</span></div></div>
-      ${planRow()}
-      <a class="row solo" href="#guide"><span>DET কী? পুরো ধারণা নিন<small>Module, score, নিয়ম, আর AI-কে প্রশ্ন</small></span><b aria-hidden="true">→</b></a>
+    const hour = new Date().getHours(), hello = hour < 5 ? 'শুভ রাত্রি' : hour < 12 ? 'শুভ সকাল' : hour < 17 ? 'শুভ দুপুর' : hour < 20 ? 'শুভ সন্ধ্যা' : 'শুভ রাত্রি';
+    const words = dictAll()[dayKey()], plan = planInfo();
+    page(`<section class="hero home"><div class="brand">${LOGO}<b>DET Prep</b><span>${hello}</span></div><div class="copy">${card}</div>${HERO_ART}</section>
+      <div class="tiles over"><div>${ICON.flame}<b data-n>${streak()}</b><span>day streak</span></div><div>${ICON.practice}<b data-n>${s.target}</b><span>target score</span></div>${days == null ? `<a href="#settings">${ICON.prep}<b class="add">+</b><span>exam date দিন</span></a>` : `<div>${ICON.prep}<b data-n>${Math.max(0, days)}</b><span>days to exam</span></div>`}</div>
+      ${!s.key ? '<a class="warn block" href="#settings"><b>API key দেওয়া নেই।</b> এখন শুধু built-in test চলবে, আর writing ও speaking-এর নম্বর হবে না। Settings-এ key দিন।</a>' : ''}
+      <div class="quick">
+        <a class="qc wide c1" href="#prep"><i>${ICON.prep}</i><span><b>${plan.title}</b><small>${plan.note}</small>${plan.part == null ? '' : meter(plan.part)}</span></a>
+        <a class="qc c2" href="#words"><i>${ICON.words}</i><span><b>Dictionary</b><small>${words?.best != null ? `আজকের test ${words.best}%` : words ? `${words.words.length}টা শব্দ পড়া বাকি` : `আজ ${dictCount()}টা নতুন শব্দ`}</small></span></a>
+        <a class="qc c3" href="#practice"><i>${ICON.mic}</i><span><b>Practice</b><small>১৩টা section আলাদা করে</small></span></a>
+        <a class="qc wide c4" href="#guide"><i>${ICON.guide}</i><span><b>DET কী? পুরো ধারণা নিন</b><small>Module, score, নিয়ম, আর AI-কে প্রশ্ন</small></span></a>
+      </div>
+      ${due ? `<a class="row solo" href="#review"><span>আজ revision বাকি</span><b>${due} words</b></a>` : ''}
       ${last ? `<h2>Last full test, ${niceDay(last.day)}</h2>${skillBars(last.sub)}` : ''}
-      ${weak?.length ? `<h2>এগুলো আগে ঠিক করুন</h2><div class="list">${weak.map(([k, v]) => { const sec = k === 'sum' ? 'il' : k; return `<button class="row" data-prac="${sec}"><span>${SECS[sec].n}${k === 'sum' ? ' (summary)' : ''}</span><b>${v}</b></button>`; }).join('')}</div>` : ''}
-      ${due ? `<a class="row solo" href="#review"><span>আজ revision বাকি</span><b>${due} words</b></a>` : ''}`);
+      ${weak?.length ? `<h2>এগুলো আগে ঠিক করুন</h2><div class="list">${weak.map(([k, v]) => { const sec = k === 'sum' ? 'il' : k; return `<button class="row" data-prac="${sec}"><span>${SECS[sec].n}${k === 'sum' ? ' (summary)' : ''}</span><b>${v}</b></button>`; }).join('')}</div>` : ''}`);
     if ($('#start')) $('#start').onclick = () => launch(null);
     if ($('#resume')) $('#resume').onclick = resumeAttempt;
     if ($('#drop')) $('#drop').onclick = () => { if (confirm('এই test-টা বাদ দেবেন? এর উত্তরগুলো মুছে যাবে।')) { DB.del('att:' + cur.id); LS.set('current', null); render(); } };
@@ -286,7 +313,10 @@ function wireChart(full) {
 
 // ---------- Start ----------
 $('#nav').innerHTML = TABS.map(([k, n]) => `<a href="#${k}">${ICON[k]}<span>${n}</span></a>`).join('');
-window.addEventListener('hashchange', render);
+window.addEventListener('hashchange', () => { opened(); render(); });
+setTimeout(() => $('#splash')?.remove(), 1900);
+const opened = () => document.body.classList.remove('opening');   // later screens start without the opening delay
+setTimeout(opened, 2800);
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
 render();
