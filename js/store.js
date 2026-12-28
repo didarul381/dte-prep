@@ -60,13 +60,13 @@ function streak() {
 
 // ---- Vocabulary (spaced repetition) ----
 const BOX_DAYS = [0, 1, 2, 4, 8, 16, 30];
-function addVocab(items) {
+function addVocab(items, due = dayKey()) {
   const v = LS.get('vocab', []);
   const have = new Set(v.map(x => x.w.toLowerCase()));
   for (const i of items || []) {
     if (!i || !i.w || !i.bn || have.has(String(i.w).toLowerCase())) continue;
     have.add(String(i.w).toLowerCase());
-    v.push({ w: String(i.w), bn: String(i.bn), ex: String(i.ex || ''), box: 0, due: dayKey() });
+    v.push({ w: String(i.w), bn: String(i.bn), ex: String(i.ex || ''), ...(i.en && { pos: String(i.pos || ''), en: String(i.en) }), box: 0, due });
   }
   LS.set('vocab', v);
 }
@@ -119,7 +119,7 @@ async function pruneAudio() {
 // ---- Backup (API key and audio are left out on purpose) ----
 async function exportData() {
   const out = { app: 'det-prep', v: 1, ls: {}, db: {} };
-  for (const k of ['hist', 'vocab', 'seen', 'plan']) out.ls[k] = LS.get(k, null);
+  for (const k of ['hist', 'vocab', 'seen', 'plan', 'dict']) out.ls[k] = LS.get(k, null);
   out.ls.settings = { ...settings(), key: '' };
   for (const k of await DB.keys()) if (/^(test|att):/.test(k)) out.db[k] = await DB.get(k);
   return JSON.stringify(out);
@@ -128,7 +128,7 @@ async function importData(text) {
   const d = JSON.parse(text);
   if (d.app !== 'det-prep') throw new Error('Not a DET Prep backup file');
   const key = settings().key;
-  for (const [k, v] of Object.entries(d.ls)) if (v !== null && ['hist', 'vocab', 'seen', 'plan', 'settings'].includes(k)) LS.set(k, v);
+  for (const [k, v] of Object.entries(d.ls)) if (v !== null && ['hist', 'vocab', 'seen', 'plan', 'dict', 'settings'].includes(k)) LS.set(k, v);
   saveSettings({ key });
   for (const [k, v] of Object.entries(d.db)) if (/^(test|att):/.test(k)) await DB.set(k, v);
 }

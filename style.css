@@ -153,6 +153,15 @@ ins { color: var(--good); text-decoration: none; font-weight: 600; }
 .lesson li + li { margin-top: 8px; }
 @media (max-width: 430px) { #nav a { font-size: .66rem; } }
 
+/* Dictionary */
+.meter.soft { background: var(--soft); }
+.meter.soft i { background: var(--acc); }
+.hero h2 { margin: 0 0 .5rem; }
+.dlinks { margin-top: 12px; }
+.bn.big { font-size: 1.35rem; font-weight: 600; }
+.flash .q { background: var(--bg); margin: 0; }
+.fbk { margin: 14px 0 0; }
+
 /* Test */
 .test { min-height: 100dvh; display: flex; flex-direction: column; max-width: 680px; margin: 0 auto; padding-top: env(safe-area-inset-top); }
 .test.wide { max-width: 1080px; }

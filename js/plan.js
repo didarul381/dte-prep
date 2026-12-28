@@ -3,6 +3,7 @@
 
 // Minutes for one task: short lesson + practice + looking at the result.
 const PLAN_MIN = { rs: 4, fib: 5, rc: 11, lt: 9, ir: 18, il: 18, wp: 6, iw: 11, sp: 5, rts: 5, is: 7, ws: 8, ss: 7, full: 65, words: 5, guide: 5 };
+const taskMin = (t, mins) => t === 'dict' ? { 30: 12, 40: 16, 50: 20 }[dictCount(mins)] : PLAN_MIN[t];
 const PLAN_LIMIT = [3, 120];
 const PHASES = [
   { n: 'ভিত্তি', d: 'প্রতিটা প্রশ্নের ধরন চেনা আর নিয়ম শেখা।' },
@@ -33,12 +34,12 @@ const planPhase = (i, n) => PHASES[i < n * 0.4 ? 0 : i < n * 0.8 ? 1 : 2];
 // Mock tests: first day (to find the level), then weekly, then the day before the last.
 const isMockDay = (i, n) => i === 0 || i === n - 2 || (i % 7 === 0 && i < n - 4);
 
-// Picks sections for one day: long unpractised and far below target first, with a mix of skills.
+// Picks sections for one day (mock tests do not count as practising a section): long unpractised and far below target first, with a mix of skills.
 function pickSections(i, budget, state) {
   const out = [], used = {};
   let left = budget;
   while (out.length < 8) {
-    const best = Object.keys(SECS).filter(k => !out.includes(k) && PLAN_MIN[k] <= left)
+    const best = Object.keys(SECS).filter(k => !out.includes(k) && PLAN_MIN[k] <= left + (out.length ? 0 : 5))   // the first pick may run 5 minutes over, so long sections also get their turn
       .map(k => ({ k, p: (i - state.last[k]) * (1 + 2 * state.gap[k]) * 0.4 ** (used[SECS[k].skill] || 0) }))
       .sort((a, b) => b.p - a.p)[0];
     if (!best) break;
@@ -50,20 +51,21 @@ function pickSections(i, budget, state) {
 function planState(plan) {
   const hist = LS.get('hist', []), target = settings().target, last = {}, gap = {};
   for (const k of Object.keys(SECS)) {
-    const seenIn = hist.filter(h => h.mode === 'full' || h.only === k).at(-1), scored = hist.filter(h => h.sec?.[k] != null).at(-1);
+    const seenIn = hist.filter(h => h.only === k).at(-1), scored = hist.filter(h => h.sec?.[k] != null).at(-1);
     last[k] = seenIn ? dayDiff(seenIn.day, plan.start) : -4;
     gap[k] = scored ? clamp((target + 10 - scored.sec[k]) / 60, 0, 1) : 0.5;
   }
   return { last, gap };
 }
 function planTasks(plan, i, state) {
-  if (isMockDay(i, plan.days)) return [...(i === 0 ? ['guide'] : []), 'full', 'words'];
-  const budget = (i === plan.days - 1 ? Math.min(20, plan.mins) : plan.mins) - PLAN_MIN.words;   // last day stays light
-  return ['words', ...pickSections(i, budget, state)];
+  if (isMockDay(i, plan.days)) return [...(i === 0 ? ['guide'] : []), 'full', 'words', 'dict'];
+  const budget = i === plan.days - 1 ? 8 : plan.mins - PLAN_MIN.words - taskMin('dict', plan.mins);   // last day stays light
+  return ['words', 'dict', ...pickSections(i, budget, state)];
 }
 
 function taskDone(plan, day, t) {
   if (t === 'words' || t === 'guide') return !!plan.log[day]?.flags[t];
+  if (t === 'dict') return dictAll()[day]?.best != null;
   return LS.get('hist', []).some(h => h.day === day && (t === 'full' ? h.mode === 'full' : h.only === t));
 }
 function flagTask(t) {
@@ -78,12 +80,13 @@ function planView() {
   const today = dayKey(), ti = dayDiff(today, plan.start), state = planState(plan);
   if (ti >= 0 && ti < plan.days) {
     if (!plan.log[today]) { plan.log[today] = { tasks: planTasks(plan, ti, state), flags: {} }; LS.set('plan', plan); }
-    if (!dueVocab().length && !plan.log[today].flags.words) { plan.log[today].flags.words = true; LS.set('plan', plan); }
+    if (!plan.log[today].tasks.includes('dict')) { plan.log[today].tasks.push('dict'); LS.set('plan', plan); }   // plans made before the dictionary
+    if (reviewDone() && !plan.log[today].flags.words) { plan.log[today].flags.words = true; LS.set('plan', plan); }
   }
   const days = [];
   for (let i = 0; i < plan.days; i++) {
     const day = addDays(plan.start, i), tasks = plan.log[day]?.tasks || (i > ti ? planTasks(plan, i, state) : []);
-    if (i >= ti) for (const t of tasks) { if (t === 'full') for (const k in state.last) state.last[k] = i; else if (t in state.last) state.last[t] = i; }
+    if (i >= ti) for (const t of tasks) if (t in state.last) state.last[t] = i;
     const done = i > ti ? 0 : tasks.filter(t => taskDone(plan, day, t)).length;
     const st = i > ti ? 'next' : tasks.length && done === tasks.length ? 'done' : i === ti ? 'today' : done ? 'part' : 'miss';
     days.push({ i, day, tasks, done, st });
@@ -91,8 +94,8 @@ function planView() {
   return { plan, ti, days, today: days[ti] || null, over: ti >= plan.days };
 }
 
-const taskName = t => t === 'full' ? 'Full mock test' : t === 'words' ? 'Words revision' : t === 'guide' ? 'DET Guide পড়ুন' : SECS[t].n;
-const taskNote = t => `${PLAN_MIN[t]} min · ${t === 'full' ? 'নিজের level জানুন' : t === 'words' ? 'জমা শব্দ ঝালাই' : t === 'guide' ? 'পরীক্ষার পুরো ধারণা' : cap(SECS[t].skill)}`;
+const taskName = t => t === 'full' ? 'Full mock test' : t === 'words' ? 'Words revision' : t === 'dict' ? 'Dictionary: নতুন শব্দ' : t === 'guide' ? 'DET Guide পড়ুন' : SECS[t].n;
+const taskNote = (t, mins) => `${taskMin(t, mins)} min · ${t === 'full' ? 'নিজের level জানুন' : t === 'words' ? 'জমা শব্দ ঝালাই' : t === 'dict' ? `${dictCount(mins)}টা শব্দ পড়ুন, তারপর test` : t === 'guide' ? 'পরীক্ষার পুরো ধারণা' : cap(SECS[t].skill)}`;
 const meter = f => `<div class="meter"><i style="width:${Math.round(f * 100)}%"></i></div>`;
 
 function prepScreen(arg) {
@@ -105,7 +108,7 @@ function prepScreen(arg) {
     <section class="hero"><p>${plan.days} দিনের plan · ${ph.n}</p><p class="bignum">Day ${ti + 1}<small> / ${plan.days}</small></p>${meter(today.done / today.tasks.length)}
       <p>${next ? `আজ ${today.tasks.length}টার মধ্যে ${today.done}টা কাজ শেষ। ${ph.d}` : 'আজকের সব কাজ শেষ। কাল আবার দেখা হবে!'}</p>${next ? `<button class="btn light" data-task="${next}">${today.done ? 'পরের কাজ' : 'শুরু করুন'}: ${taskName(next)}</button>` : ''}</section>
     ${hasKey() ? '' : '<div class="warn">API key ছাড়া প্রতিদিন একই built-in প্রশ্ন আসবে, আর writing ও speaking-এর নম্বর হবে না। <a href="#settings">Settings-এ key দিন</a>।</div>'}
-    <h2>আজকের routine</h2><div class="list">${today.tasks.map(t => { const ok = taskDone(plan, today.day, t); return `<button class="row task" data-task="${t}"><span class="tick ${ok ? 'on' : ''}">${ok ? ICON.check : ''}</span><span class="grow">${taskName(t)}<small>${taskNote(t)}</small></span><b>${ok ? 'শেষ' : '→'}</b></button>`; }).join('')}</div>
+    <h2>আজকের routine</h2><div class="list">${today.tasks.map(t => { const ok = taskDone(plan, today.day, t); return `<button class="row task" data-task="${t}"><span class="tick ${ok ? 'on' : ''}">${ok ? ICON.check : ''}</span><span class="grow">${taskName(t)}<small>${taskNote(t, plan.mins)}</small></span><b>${ok ? 'শেষ' : '→'}</b></button>`; }).join('')}</div>
     <h2>পুরো routine</h2><p class="muted small">যেকোনো দিনে চাপ দিয়ে দেখুন। আপনার score অনুযায়ী সামনের দিনগুলো বদলাতে পারে।</p>
     <div class="days">${days.map(d => `<button class="day ${d.st} ${d.i === ti ? 'now' : ''}" data-day="${d.i}" aria-label="Day ${d.i + 1}, ${DAY_ST[d.st]}${isMockDay(d.i, plan.days) ? ', mock test' : ''}">${d.i + 1}<small>${d.st === 'done' ? '✓' : d.st === 'miss' ? '✕' : isMockDay(d.i, plan.days) ? 'Mock' : '·'}</small></button>`).join('')}</div>
     <div id="dd" class="card dayinfo" aria-live="polite" hidden></div>
@@ -115,14 +118,15 @@ function prepScreen(arg) {
     const d = days[+b.dataset.day];
     $$('[data-day]').forEach(x => x.toggleAttribute('data-on', x === b));
     $('#dd').hidden = false;
-    $('#dd').innerHTML = `<b>Day ${d.i + 1}, ${niceDay(d.day)}</b> <span class="muted small">${planPhase(d.i, plan.days).n} · ${DAY_ST[d.st]}</span>${d.tasks.length ? `<ul>${d.tasks.map(t => `<li>${taskName(t)} <span class="muted small">${PLAN_MIN[t]} min</span>${d.i <= ti && taskDone(plan, d.day, t) ? ' ✓' : ''}</li>`).join('')}</ul>` : '<p class="muted">এই দিনে app খোলা হয়নি। বাদ পড়া section পরের দিনগুলোতে আগে আসবে।</p>'}`;
+    $('#dd').innerHTML = `<b>Day ${d.i + 1}, ${niceDay(d.day)}</b> <span class="muted small">${planPhase(d.i, plan.days).n} · ${DAY_ST[d.st]}</span>${d.tasks.length ? `<ul>${d.tasks.map(t => `<li>${taskName(t)} <span class="muted small">${taskMin(t, plan.mins)} min</span>${d.i <= ti && taskDone(plan, d.day, t) ? ' ✓' : ''}</li>`).join('')}</ul>` : '<p class="muted">এই দিনে app খোলা হয়নি। বাদ পড়া section পরের দিনগুলোতে আগে আসবে।</p>'}`;
   });
 }
 const DAY_ST = { done: 'শেষ', today: 'আজ', part: 'আংশিক শেষ', miss: 'বাদ গেছে', next: 'সামনে' };
 
 function openTask(t) {
   if (t === 'guide') { flagTask('guide'); location.hash = '#guide'; }
-  else if (t === 'words') location.hash = '#words';
+  else if (t === 'words') location.hash = '#review';
+  else if (t === 'dict') location.hash = '#words';
   else if (t === 'full') { if (LS.get('current', null)) resumeAttempt(); else launch(null); }
   else location.hash = '#lesson/' + t;
 }
@@ -137,7 +141,7 @@ function prepSetup(v) {
     <form id="pf"><h2>কত দিন প্রস্তুতি নেবেন?</h2><div class="picks">${opts.map(o => radio('days', o[0], o[0] === pick, o[1], o[2])).join('')}${radio('days', 'own', !listed, 'নিজের মতো', `${PLAN_LIMIT[0]}–${PLAN_LIMIT[1]} দিন`)}</div>
     <label class="field" id="own" ${listed ? 'hidden' : ''}><span>কত দিন?</span><input name="own" type="number" inputmode="numeric" min="${PLAN_LIMIT[0]}" max="${PLAN_LIMIT[1]}" value="${listed ? 20 : pick}"></label>
     <h2>প্রতিদিন কত সময় দেবেন?</h2><div class="picks">${[[30, 'ব্যস্ত থাকলে'], [60, 'ভালো গতি'], [90, 'দ্রুত উন্নতি']].map(([m, n]) => radio('mins', m, m === mins, `${m} min`, n)).join('')}</div>
-    <p class="muted small">Mock test-এর দিনে ১ ঘণ্টার একটু বেশি লাগবে।</p>
+    <p class="muted small">Mock test-এর দিনে প্রায় দেড় ঘণ্টা লাগবে।</p>
     <label class="field"><span>Target score (10–160)</span><input name="target" type="number" inputmode="numeric" min="10" max="160" value="${esc(s.target)}"></label>
     <button class="btn">Routine তৈরি করুন</button>${old ? ' <a class="btn ghost" href="#prep">ফিরে যান</a>' : ''}</form>`);
   const f = $('#pf'), sync = () => { const on = f.days.value === 'own'; $('#own').hidden = !on; f.own.disabled = !on; };
@@ -177,5 +181,5 @@ function planRow() {
 }
 function planForAI() {
   const v = planView();
-  return v?.today ? `day ${v.ti + 1} of ${v.plan.days}, ${v.plan.mins} minutes a day, today: ${v.today.tasks.map(t => t === 'guide' ? 'DET guide' : taskName(t)).join(', ')}` : 'none';
+  return v?.today ? `day ${v.ti + 1} of ${v.plan.days}, ${v.plan.mins} minutes a day, today: ${v.today.tasks.map(t => t === 'guide' ? 'DET guide' : t === 'dict' ? 'new words' : taskName(t)).join(', ')}` : 'none';
 }
